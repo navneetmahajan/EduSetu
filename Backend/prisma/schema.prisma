@@ -1,0 +1,644 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum ROLE {
+  SUPERADMIN
+  ADMIN
+  USER
+}
+
+enum TEACHER_TYPE {
+  PGT
+  TGT
+  NTT
+}
+
+enum SCHOOL_TYPE {
+  K12
+  COACHING
+  COLLEGE
+  PRESCHOOL
+}
+
+enum SUBSCRIPTION_PLAN {
+  FREE_TRIAL
+  PRO
+}
+
+enum NOTICE_AUDIENCE {
+  ALL_STUDENTS
+  ALL_TEACHERS
+  ALL_PARENTS
+  SPECIFIC_CLASS
+  SPECIFIC_SECTION
+  EVERYONE
+}
+
+enum STUDENT_PARENT_RELATION {
+  FATHER
+  MOTHER
+  GUARDIAN
+}
+
+enum ENTITY_TYPE {
+  STUDENT
+  TEACHER
+  PARENT
+  CLASSROOM
+  SUBJECT
+  BUS
+  BUS_STAFF
+  ROUTE
+  NOTICE
+  USER
+  SCHOOL
+  ATTENDANCE
+  BUS_ATTENDANCE
+  EXAM
+  MARKS
+  LECTURE
+}
+
+enum GENDER {
+  MALE
+  FEMALE
+  OTHER
+}
+
+model User {
+  id            Int       @id @default(autoincrement())
+  title         String?
+  first_name    String
+  middle_name   String?
+  last_name     String
+  password      String
+  country_code  String
+  mobile_number String
+  email         String    @unique
+  role          ROLE      @default(USER)
+  is_deleted    Boolean   @default(false)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+  deleted_at    DateTime?
+
+  teacher        Teacher?
+  bus_staff      Bus_Staff?
+  parent_profile Parent_Profile?
+  schools        School[]
+  memberships    User_School_Membership[]
+  audit_log      Audit_Log[]
+  ai_query_log   Ai_Query_Log[]
+  notice_board   Notice_Board[]
+  refresh_tokens Refresh_Token[]
+  attendance_marked    Attendance[]      @relation("AttendanceMarker")
+  bus_attendance_marked Bus_Attendance[] @relation("BusAttendanceMarker")
+
+  @@unique([country_code, mobile_number])
+  @@index([email])
+}
+
+model Address {
+  id         Int      @id @default(autoincrement())
+  street     String?
+  landmark   String?
+  city       String
+  state      String
+  pincode    String
+  country    String   @default("India")
+  is_primary Boolean  @default(false)
+  is_deleted Boolean  @default(false)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  schools         School[]
+  students        Student[]
+  teachers        Teacher[]
+  parent_profiles Parent_Profile[]
+  bus_staffs      Bus_Staff[]
+}
+
+model School {
+  id                 Int               @id @default(autoincrement())
+  name               String
+  code               String            @unique // "STX-DEL" for student IDs
+  affiliation_board  String? // You created enum but didn't use it!
+  affiliation_number String?
+  school_type        SCHOOL_TYPE // Use your new enum
+  establishment_year Int?
+  is_active          Boolean           @default(true)
+  subscription_plan  SUBSCRIPTION_PLAN @default(FREE_TRIAL)
+  created_by         Int
+  creator            User              @relation(fields: [created_by], references: [id])
+  email              String
+  country_code       String
+
+  mobile_number String
+  address_id    Int
+  address       Address   @relation(fields: [address_id], references: [id])
+  is_deleted    Boolean   @default(false)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+  deleted_at    DateTime?
+
+  teachers                    Teacher[]
+  buses                       Bus[]
+  bus_staff                   Bus_Staff[]
+  students                    Student[]
+  classrooms                  Classroom[]
+  memberships                 User_School_Membership[]
+  custom_roles                App_Role[] @relation("SchoolCustomRoles")
+  audit_logs                  Audit_Log[]
+  ai_query_logs               Ai_Query_Log[]
+  notice_boards               Notice_Board[]
+  routes                      Route[]
+  Parent_Student_Relationship Parent_Student_Relationship[]
+  attendances                 Attendance[]
+  bus_attendances             Bus_Attendance[]
+  exams                       Exam[]
+}
+
+model Classroom {
+  id               Int       @id @default(autoincrement())
+  school_id        Int
+  school           School    @relation(fields: [school_id], references: [id])
+  name             String
+  section          String
+  room_number      String
+  class_teacher_id Int
+  class_teacher    Teacher   @relation("ClassTeacher", fields: [class_teacher_id], references: [id])
+  is_deleted       Boolean   @default(false)
+  created_at       DateTime  @default(now())
+  updated_at       DateTime  @updatedAt
+  deleted_at       DateTime?
+
+  students Student[]
+  subjects Subject[]
+  lectures Lecture[]
+}
+
+model Teacher {
+  id            Int          @id @default(autoincrement())
+  first_name    String
+  middle_name   String?
+  last_name     String
+  gender        GENDER
+  school_id     Int
+  school        School       @relation(fields: [school_id], references: [id])
+  user_id       Int          @unique
+  user          User         @relation(fields: [user_id], references: [id])
+  qualification String?
+  address_id    Int
+  address       Address      @relation(fields: [address_id], references: [id])
+  joining_date  DateTime?
+  department    String?
+  type          TEACHER_TYPE
+  is_deleted    Boolean      @default(false)
+  created_at    DateTime     @default(now())
+  updated_at    DateTime     @updatedAt
+  deleted_at    DateTime?
+
+  classrooms Classroom[] @relation("ClassTeacher")
+  subjects   Subject[]
+  lectures   Lecture[]
+  attendances Attendance[]
+}
+
+model Student {
+  id               Int       @id @default(autoincrement())
+  admission_number String
+  first_name       String
+  middle_name      String?
+  last_name        String
+  date_of_birth    DateTime
+  gender           GENDER
+  blood_group      String?
+  admission_date   DateTime?
+
+  school_id    Int
+  school       School    @relation(fields: [school_id], references: [id])
+  classroom_id Int
+  classroom    Classroom @relation(fields: [classroom_id], references: [id])
+  bus_id       Int?
+  bus          Bus?      @relation(fields: [bus_id], references: [id])
+  address_id   Int
+  address      Address   @relation(fields: [address_id], references: [id])
+  joining_date DateTime?
+  is_deleted   Boolean   @default(false)
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
+  deleted_at   DateTime?
+
+  student_marks        Student_Marks[]
+  parent_relationships Parent_Student_Relationship[] // ✅ Many relationships
+  attendances          Attendance[]
+  bus_attendances      Bus_Attendance[]
+
+  @@unique([school_id, admission_number])
+  @@index([is_deleted])
+  @@index([is_deleted, school_id])
+  @@index([school_id])
+  @@index([classroom_id])
+  @@index([school_id, classroom_id]) // Composite for common join
+}
+
+model Parent_Student_Relationship {
+  id                Int                     @id @default(autoincrement())
+  parent_profile_id Int
+  parent_profile    Parent_Profile          @relation(fields: [parent_profile_id], references: [id])
+  student_id        Int
+  student           Student                 @relation(fields: [student_id], references: [id])
+  school_id         Int
+  school            School                  @relation(fields: [school_id], references: [id])
+  is_primary        Boolean
+  relationship      STUDENT_PARENT_RELATION
+
+  is_deleted Boolean   @default(false)
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+}
+
+model Parent_Profile {
+  id            Int       @id @default(autoincrement())
+  user_id       Int?      @unique
+  user          User?     @relation(fields: [user_id], references: [id])
+  name          String
+  gender        GENDER
+  occupation    String
+  email         String?   @unique
+  country_code  String
+  mobile_number String?
+  address_id    Int?
+  address       Address?  @relation(fields: [address_id], references: [id])
+  is_deleted    Boolean   @default(false)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+  deleted_at    DateTime?
+
+  student_relationships Parent_Student_Relationship[]
+
+  @@unique([country_code, mobile_number])
+}
+
+model Subject {
+  id                 Int             @id @default(autoincrement())
+  subject_catalog_id Int
+  subject_catalog    Subject_Catalog @relation(fields: [subject_catalog_id], references: [id])
+  class_id           Int
+  class              Classroom       @relation(fields: [class_id], references: [id])
+  teacher_id         Int
+  teacher            Teacher         @relation(fields: [teacher_id], references: [id])
+  passing_marks      Int
+  is_deleted         Boolean         @default(false)
+  created_at         DateTime        @default(now())
+  updated_at         DateTime        @updatedAt
+  deleted_at         DateTime?
+
+  student_marks Student_Marks[]
+  lectures      Lecture[]
+}
+
+model Subject_Catalog {
+  id          Int       @id @default(autoincrement())
+  name        String
+  code        String    @unique
+  description String?
+  is_deleted  Boolean   @default(false)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+  deleted_at  DateTime?
+
+  subjects Subject[]
+}
+
+model Bus {
+  id                 Int       @id @default(autoincrement())
+  school_id          Int
+  school             School    @relation(fields: [school_id], references: [id])
+  vehicle_reg_number String    @unique
+  is_deleted         Boolean   @default(false)
+  created_at         DateTime  @default(now())
+  updated_at         DateTime  @updatedAt
+  deleted_at         DateTime?
+
+  bus_routes Bus_Routes[]
+  students   Student[]
+}
+
+model Route {
+  id                Int       @id @default(autoincrement())
+  school_id         Int
+  school            School    @relation(fields: [school_id], references: [id])
+  starting_point    String
+  ending_point      String
+  route_distance    Float
+  route_distance_in String
+  is_deleted        Boolean   @default(false)
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @updatedAt
+  deleted_at        DateTime?
+
+  bus_routes Bus_Routes[]
+  bus_attendances Bus_Attendance[]
+
+  @@index([school_id])
+}
+
+model Bus_Routes {
+  id         Int       @id @default(autoincrement())
+  bus_id     Int
+  bus        Bus       @relation(fields: [bus_id], references: [id])
+  route_id   Int
+  route      Route     @relation(fields: [route_id], references: [id])
+  is_deleted Boolean   @default(false)
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+
+  bus_staff Bus_Staff[]
+}
+
+model Bus_Staff {
+  id             Int        @id @default(autoincrement())
+  name           String
+  gender         GENDER
+  user_id        Int        @unique
+  user           User       @relation(fields: [user_id], references: [id])
+  school_id      Int
+  school         School     @relation(fields: [school_id], references: [id])
+  bus_route_id   Int
+  bus_route      Bus_Routes @relation(fields: [bus_route_id], references: [id])
+  address_id     Int
+  address        Address    @relation(fields: [address_id], references: [id])
+  joining_date   DateTime?
+  license_number String     @unique
+  license_expiry DateTime
+  staff_type     String
+  is_deleted     Boolean    @default(false)
+  created_at     DateTime   @default(now())
+  updated_at     DateTime   @updatedAt
+  deleted_at     DateTime?
+}
+
+model Lecture {
+  id            Int       @id @default(autoincrement())
+  classroom_id  Int
+  classroom     Classroom @relation(fields: [classroom_id], references: [id])
+  teacher_id    Int
+  teacher       Teacher   @relation(fields: [teacher_id], references: [id])
+  subject_id    Int
+  subject       Subject   @relation(fields: [subject_id], references: [id])
+  day_of_week   String
+  period_number Int
+  is_deleted    Boolean   @default(false)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+  deleted_at    DateTime?
+}
+
+model Notice_Board {
+  id         Int             @id @default(autoincrement())
+  school_id  Int
+  school     School          @relation(fields: [school_id], references: [id])
+  title      String
+  message    String          @db.Text
+  audience   NOTICE_AUDIENCE
+  created_by Int
+  creator    User            @relation(fields: [created_by], references: [id])
+  is_deleted Boolean         @default(false)
+  created_at DateTime        @default(now())
+  updated_at DateTime        @updatedAt
+  deleted_at DateTime?
+}
+
+model Audit_Log {
+  id          Int         @id @default(autoincrement())
+  user_id     Int
+  user        User        @relation(fields: [user_id], references: [id])
+  school_id   Int
+  school      School      @relation(fields: [school_id], references: [id])
+  action_type String
+  entity_type ENTITY_TYPE
+  entity_id   Int
+  before_data Json?
+  after_data  Json?
+  timestamp   DateTime    @default(now())
+}
+
+model Ai_Query_Log {
+  id            Int      @id @default(autoincrement())
+  user_id       Int
+  user          User     @relation(fields: [user_id], references: [id])
+  school_id     Int
+  school        School   @relation(fields: [school_id], references: [id])
+  role          String
+  query_text    String   @db.Text
+  response_text String   @db.Text
+  source_chunks Json?
+  tokens_used   Int
+  timestamp     DateTime @default(now())
+}
+
+model Student_Marks {
+  id             Int       @id @default(autoincrement())
+  exam_id        Int
+  exam           Exam      @relation(fields: [exam_id], references: [id])
+  subject_id     Int
+  subject        Subject   @relation(fields: [subject_id], references: [id])
+  student_id     Int
+  student        Student   @relation(fields: [student_id], references: [id])
+  total_marks    Int
+  marks_obtained Int
+  percentage     Float
+  is_deleted     Boolean   @default(false)
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+  deleted_at     DateTime?
+
+  @@unique([exam_id, subject_id, student_id])
+  @@index([student_id])
+  @@index([exam_id])
+  @@index([subject_id])
+}
+
+enum ATTENDANCE_STATUS {
+  PRESENT
+  ABSENT
+  LEAVE
+  SICK
+}
+
+enum ATTENDANCE_TYPE {
+  STUDENT
+  TEACHER
+}
+
+enum EXAM_TYPE {
+  UNIT_TEST
+  MID_TERM
+  FINAL
+  QUARTERLY
+}
+
+model Attendance {
+  id          Int               @id @default(autoincrement())
+  school_id   Int
+  school      School            @relation(fields: [school_id], references: [id])
+  date        DateTime          @db.Date
+  student_id  Int?
+  student     Student?          @relation(fields: [student_id], references: [id])
+  teacher_id  Int?
+  teacher     Teacher?          @relation(fields: [teacher_id], references: [id])
+  type        ATTENDANCE_TYPE
+  status      ATTENDANCE_STATUS
+  marked_by   Int
+  marker      User              @relation("AttendanceMarker", fields: [marked_by], references: [id])
+  notes       String?
+  is_deleted  Boolean           @default(false)
+  created_at  DateTime          @default(now())
+  updated_at  DateTime          @updatedAt
+  deleted_at  DateTime?
+
+  @@unique([school_id, date, student_id, type])
+  @@unique([school_id, date, teacher_id, type])
+  @@index([school_id, date])
+  @@index([school_id, student_id])
+  @@index([school_id, teacher_id])
+  @@index([date])
+}
+
+model Bus_Attendance {
+  id          Int       @id @default(autoincrement())
+  school_id   Int
+  school      School    @relation(fields: [school_id], references: [id])
+  route_id    Int
+  route       Route     @relation(fields: [route_id], references: [id])
+  student_id  Int
+  student     Student   @relation(fields: [student_id], references: [id])
+  date        DateTime  @db.Date
+  boarded     Boolean   @default(false)
+  marked_by   Int
+  marker      User      @relation("BusAttendanceMarker", fields: [marked_by], references: [id])
+  marked_at   DateTime  @default(now())
+  is_deleted  Boolean   @default(false)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+  deleted_at  DateTime?
+
+  @@unique([school_id, route_id, student_id, date])
+  @@index([school_id, date])
+  @@index([route_id, date])
+}
+
+model Exam {
+  id             Int       @id @default(autoincrement())
+  school_id      Int
+  school         School    @relation(fields: [school_id], references: [id])
+  name           String
+  exam_type      EXAM_TYPE
+  academic_year  String
+  start_date     DateTime  @db.Date
+  end_date       DateTime  @db.Date
+  is_deleted     Boolean   @default(false)
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+  deleted_at     DateTime?
+
+  student_marks Student_Marks[]
+
+  @@index([school_id])
+  @@index([school_id, academic_year])
+}
+
+// ============================================
+// Auth Audit (Permission Decisions)
+// ============================================
+
+model Auth_Audit_Log {
+  id         Int      @id @default(autoincrement())
+  user_id    Int
+  school_id  Int
+  permission String
+  decision   String   // "ALLOW" | "DENY"
+  reason     String   // DenialReason value
+  detail     String?
+  ip_address String?
+  user_agent String?
+  created_at DateTime @default(now())
+
+  @@index([user_id])
+  @@index([school_id])
+  @@index([created_at])
+  @@index([decision])
+}
+
+// ============================================
+// Authorization Models (RBAC)
+// ============================================
+
+model App_Role {
+  id          Int      @id @default(autoincrement())
+  school_id   Int?
+  school      School?  @relation("SchoolCustomRoles", fields: [school_id], references: [id])
+  name        String
+  permissions String[]
+  is_system   Boolean  @default(false)
+  is_deleted  Boolean  @default(false)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  user_roles User_Role[]
+
+  @@unique([school_id, name])
+  @@index([is_system])
+}
+
+model User_School_Membership {
+  id        Int      @id @default(autoincrement())
+  user_id   Int
+  user      User     @relation(fields: [user_id], references: [id])
+  school_id Int
+  school    School   @relation(fields: [school_id], references: [id])
+  is_owner  Boolean  @default(false)
+  is_active Boolean  @default(true)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  roles User_Role[]
+
+  @@unique([user_id, school_id])
+  @@index([school_id])
+  @@index([user_id])
+}
+
+model User_Role {
+  id            Int                    @id @default(autoincrement())
+  membership_id Int
+  membership    User_School_Membership @relation(fields: [membership_id], references: [id], onDelete: Cascade)
+  role_id       Int
+  role          App_Role               @relation(fields: [role_id], references: [id])
+  assigned_at   DateTime               @default(now())
+
+  @@unique([membership_id, role_id])
+  @@index([role_id])
+}
+
+model Refresh_Token {
+  id          String    @id @default(uuid())
+  token       String    @unique // Hashed token for security
+  user_id     Int
+  user        User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  expires_at  DateTime
+  created_at  DateTime  @default(now())
+  revoked_at  DateTime? // For manual revocation (logout, password change)
+  replaced_by String? // Token ID that replaced this one (for rotation tracking)
+
+  @@index([user_id])
+  @@index([token])
+  @@index([expires_at])
+}

@@ -1,0 +1,42 @@
+import { Router } from 'express';
+import userRouter from './user.js';
+import healthRouter from './health.js';
+import schoolRouter from './school.js';
+import teacherRouter from './teacher.js';
+import busRouter from './bus.js';
+import classroomRouter from './classroom.js';
+import parentRouter from './parent.js';
+import busStaffRouter from './busStaff.js';
+import studentRouter from './student.js';
+import routeRouter from './route.js';
+import subjectCatalogRouter from './subjectCatalog.js';
+import subjectRouter from './subject.js';
+import noticeBoardRouter from './noticeBoard.js';
+import attendanceRouter from './attendance.js';
+import busAttendanceRouter from './busAttendance.js';
+import examRouter from './exam.js';
+import studentMarksRouter from './studentMarks.js';
+import lectureRouter from './lecture.js';
+
+const router = Router();
+
+router.use('/health', healthRouter);
+router.use('/user', userRouter);
+router.use('/school', schoolRouter);
+router.use('/teacher', teacherRouter);
+router.use('/bus', busRouter);
+router.use('/classroom', classroomRouter);
+router.use('/parent', parentRouter);
+router.use('/bus-staff', busStaffRouter);
+router.use('/student', studentRouter);
+router.use('/route', routeRouter);
+router.use('/subject-catalog', subjectCatalogRouter);
+router.use('/subject', subjectRouter);
+router.use('/notice-board', noticeBoardRouter);
+router.use('/attendance', attendanceRouter);
+router.use('/bus-attendance', busAttendanceRouter);
+router.use('/exam', examRouter);
+router.use('/marks', studentMarksRouter);
+router.use('/lecture', lectureRouter);
+
+export default router;
