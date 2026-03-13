@@ -20,6 +20,7 @@ import lectureRouter from './lecture.js';
 import feeTemplateRouter from './feeTemplate.js';
 import feeAssignmentRouter from './feeAssignment.js';
 import feePaymentRouter from './feePayment.js';
+import feeReportRouter from './feeReport.js';
 
 const router = Router();
 
@@ -44,5 +45,6 @@ router.use('/lecture', lectureRouter);
 router.use('/fee-template', feeTemplateRouter);
 router.use('/fee-assignment', feeAssignmentRouter);
 router.use('/fee-payment', feePaymentRouter);
+router.use('/fee-report', feeReportRouter);
 
 export default router;
