@@ -17,6 +17,7 @@ import busAttendanceRouter from './busAttendance.js';
 import examRouter from './exam.js';
 import studentMarksRouter from './studentMarks.js';
 import lectureRouter from './lecture.js';
+import feeTemplateRouter from './feeTemplate.js';
 
 const router = Router();
 
@@ -38,5 +39,6 @@ router.use('/bus-attendance', busAttendanceRouter);
 router.use('/exam', examRouter);
 router.use('/marks', studentMarksRouter);
 router.use('/lecture', lectureRouter);
+router.use('/fee-template', feeTemplateRouter);
 
 export default router;
