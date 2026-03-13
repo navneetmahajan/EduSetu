@@ -21,6 +21,7 @@ import feeTemplateRouter from './feeTemplate.js';
 import feeAssignmentRouter from './feeAssignment.js';
 import feePaymentRouter from './feePayment.js';
 import feeReportRouter from './feeReport.js';
+import eventRouter from './event.js';
 
 const router = Router();
 
@@ -46,5 +47,6 @@ router.use('/fee-template', feeTemplateRouter);
 router.use('/fee-assignment', feeAssignmentRouter);
 router.use('/fee-payment', feePaymentRouter);
 router.use('/fee-report', feeReportRouter);
+router.use('/event', eventRouter);
 
 export default router;
