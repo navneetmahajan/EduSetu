@@ -124,6 +124,40 @@ export const PERMISSIONS = {
     LECTURE_UPDATE: 'lecture:update',
     LECTURE_DELETE: 'lecture:delete',
     LECTURE_LIST: 'lecture:list',
+
+    // Fee template management
+    FEE_TEMPLATE_CREATE: 'fee_template:create',
+    FEE_TEMPLATE_READ: 'fee_template:read',
+    FEE_TEMPLATE_UPDATE: 'fee_template:update',
+    FEE_TEMPLATE_DELETE: 'fee_template:delete',
+    FEE_TEMPLATE_LIST: 'fee_template:list',
+
+    // Fee assignment
+    FEE_ASSIGNMENT_CREATE: 'fee_assignment:create',
+    FEE_ASSIGNMENT_READ: 'fee_assignment:read',
+    FEE_ASSIGNMENT_LIST: 'fee_assignment:list',
+    FEE_ASSIGNMENT_DELETE: 'fee_assignment:delete',
+
+    // Fee payment
+    FEE_PAYMENT_CREATE: 'fee_payment:create',
+    FEE_PAYMENT_READ: 'fee_payment:read',
+    FEE_PAYMENT_UPDATE: 'fee_payment:update',
+    FEE_PAYMENT_DELETE: 'fee_payment:delete',
+    FEE_PAYMENT_LIST: 'fee_payment:list',
+
+    // Fee reports
+    FEE_REPORT_READ: 'fee_report:read',
+
+    // Event calendar
+    EVENT_CREATE: 'event:create',
+    EVENT_READ: 'event:read',
+    EVENT_UPDATE: 'event:update',
+    EVENT_DELETE: 'event:delete',
+    EVENT_LIST: 'event:list',
+
+    // Student promotions
+    PROMOTION_CREATE: 'promotion:create',
+    PROMOTION_READ: 'promotion:read',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
