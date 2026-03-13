@@ -41,10 +41,12 @@ export const list = async (req: Request, res: Response, next: NextFunction) => {
         if (!user?.schoolId) throw new APIError({ status: 400, message: "School ID is required" });
 
         const query = listSchema.parse(req.query);
+        const { name, section, academic_year } = query;
         const where: Prisma.ClassroomWhereInput = { school_id: user.schoolId, is_deleted: false };
 
-        if (query.name) where.name = { contains: query.name, mode: "insensitive" };
-        if (query.section) where.section = { contains: query.section, mode: "insensitive" };
+        if (name) where.name = { contains: name, mode: "insensitive" };
+        if (section) where.section = { contains: section, mode: "insensitive" };
+        if (academic_year) where.academic_year = academic_year;
 
         const classrooms = await prisma.classroom.findMany({ where });
 
@@ -80,6 +82,7 @@ export const create = async (req: Request, res: Response, next: NextFunction) =>
                     section: payload.section,
                     room_number: payload.room_number,
                     class_teacher_id: payload.class_teacher_id,
+                    academic_year: payload.academic_year,
                 }
             });
 
