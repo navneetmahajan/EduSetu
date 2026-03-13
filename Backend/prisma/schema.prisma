@@ -62,6 +62,10 @@ enum ENTITY_TYPE {
   EXAM
   MARKS
   LECTURE
+  FEE_TEMPLATE
+  FEE_PAYMENT
+  FEE_ASSIGNMENT
+  EVENT
 }
 
 enum GENDER {
@@ -97,6 +101,7 @@ model User {
   refresh_tokens Refresh_Token[]
   attendance_marked    Attendance[]      @relation("AttendanceMarker")
   bus_attendance_marked Bus_Attendance[] @relation("BusAttendanceMarker")
+  events_created School_Event[]
 
   @@unique([country_code, mobile_number])
   @@index([email])
@@ -160,6 +165,10 @@ model School {
   attendances                 Attendance[]
   bus_attendances             Bus_Attendance[]
   exams                       Exam[]
+  fee_templates               Fee_Template[]
+  fee_assignments             Student_Fee_Assignment[]
+  fee_payments                Fee_Payment[]
+  events                      School_Event[]
 }
 
 model Classroom {
@@ -169,6 +178,7 @@ model Classroom {
   name             String
   section          String
   room_number      String
+  academic_year    String    @default("2025-2026")
   class_teacher_id Int
   class_teacher    Teacher   @relation("ClassTeacher", fields: [class_teacher_id], references: [id])
   is_deleted       Boolean   @default(false)
@@ -179,6 +189,10 @@ model Classroom {
   students Student[]
   subjects Subject[]
   lectures Lecture[]
+  events   School_Event[]
+
+  @@unique([school_id, name, section, academic_year])
+  @@index([school_id, academic_year])
 }
 
 model Teacher {
@@ -237,6 +251,7 @@ model Student {
   parent_relationships Parent_Student_Relationship[] // ✅ Many relationships
   attendances          Attendance[]
   bus_attendances      Bus_Attendance[]
+  fee_assignments      Student_Fee_Assignment[]
 
   @@unique([school_id, admission_number])
   @@index([is_deleted])
@@ -485,6 +500,14 @@ enum EXAM_TYPE {
   QUARTERLY
 }
 
+enum PAYMENT_MODE {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CHEQUE
+  OTHER
+}
+
 model Attendance {
   id          Int               @id @default(autoincrement())
   school_id   Int
@@ -553,6 +576,132 @@ model Exam {
 
   @@index([school_id])
   @@index([school_id, academic_year])
+}
+
+model Fee_Template {
+  id             Int       @id @default(autoincrement())
+  school_id      Int
+  school         School    @relation(fields: [school_id], references: [id])
+  name           String
+  academic_year  String
+  description    String?
+  is_active      Boolean   @default(true)
+  is_deleted     Boolean   @default(false)
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+  deleted_at     DateTime?
+
+  components     Fee_Component[]
+  installments   Fee_Installment[]
+  assignments    Student_Fee_Assignment[]
+
+  @@index([school_id])
+  @@index([school_id, academic_year])
+  @@unique([school_id, name, academic_year])
+}
+
+model Fee_Component {
+  id           Int          @id @default(autoincrement())
+  template_id  Int
+  template     Fee_Template @relation(fields: [template_id], references: [id])
+  name         String
+  amount       Decimal      @db.Decimal(10, 2)
+  is_deleted   Boolean      @default(false)
+  created_at   DateTime     @default(now())
+  updated_at   DateTime     @updatedAt
+  deleted_at   DateTime?
+
+  @@index([template_id])
+}
+
+model Fee_Installment {
+  id           Int          @id @default(autoincrement())
+  template_id  Int
+  template     Fee_Template @relation(fields: [template_id], references: [id])
+  label        String
+  due_date     DateTime     @db.Date
+  is_deleted   Boolean      @default(false)
+  created_at   DateTime     @default(now())
+  updated_at   DateTime     @updatedAt
+  deleted_at   DateTime?
+
+  payments     Fee_Payment[]
+
+  @@index([template_id])
+  @@index([due_date])
+}
+
+model Student_Fee_Assignment {
+  id           Int          @id @default(autoincrement())
+  student_id   Int
+  student      Student      @relation(fields: [student_id], references: [id])
+  template_id  Int
+  template     Fee_Template @relation(fields: [template_id], references: [id])
+  school_id    Int
+  school       School       @relation(fields: [school_id], references: [id])
+  is_deleted   Boolean      @default(false)
+  created_at   DateTime     @default(now())
+  updated_at   DateTime     @updatedAt
+  deleted_at   DateTime?
+
+  payments     Fee_Payment[]
+
+  @@unique([student_id, template_id])
+  @@index([school_id])
+  @@index([student_id])
+  @@index([template_id])
+}
+
+model Fee_Payment {
+  id              Int                    @id @default(autoincrement())
+  school_id       Int
+  school          School                 @relation(fields: [school_id], references: [id])
+  assignment_id   Int
+  assignment      Student_Fee_Assignment @relation(fields: [assignment_id], references: [id])
+  installment_id  Int
+  installment     Fee_Installment        @relation(fields: [installment_id], references: [id])
+  amount_paid     Decimal                @db.Decimal(10, 2)
+  payment_date    DateTime               @db.Date
+  payment_mode    PAYMENT_MODE
+  receipt_number  String?
+  remarks         String?
+  recorded_by     Int
+  is_deleted      Boolean                @default(false)
+  created_at      DateTime               @default(now())
+  updated_at      DateTime               @updatedAt
+  deleted_at      DateTime?
+
+  @@index([school_id])
+  @@index([assignment_id])
+  @@index([installment_id])
+  @@index([assignment_id, installment_id])
+  @@index([school_id, payment_date])
+}
+
+model School_Event {
+  id            Int             @id @default(autoincrement())
+  school_id     Int
+  school        School          @relation(fields: [school_id], references: [id])
+  title         String
+  description   String?         @db.Text
+  event_date    DateTime        @db.Date
+  start_time    String?
+  end_time      String?
+  is_all_day    Boolean         @default(true)
+  audience      NOTICE_AUDIENCE
+  classroom_id  Int?
+  classroom     Classroom?      @relation(fields: [classroom_id], references: [id])
+  created_by    Int
+  creator       User            @relation(fields: [created_by], references: [id])
+  is_deleted    Boolean         @default(false)
+  created_at    DateTime        @default(now())
+  updated_at    DateTime        @updatedAt
+  deleted_at    DateTime?
+
+  @@index([school_id])
+  @@index([school_id, event_date])
+  @@index([school_id, classroom_id])
+  @@index([audience])
 }
 
 // ============================================
