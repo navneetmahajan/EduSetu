@@ -1,6 +1,6 @@
 # Design: Fee Management, Event Calendar & Student Promotions
 # Date: 2026-03-13
-# Status: Draft
+# Status: Reviewed (spec review v2 — all critical/medium issues resolved)
 # Priority: Fee Management (Critical), Events (Medium), Promotions (Medium)
 
 ---
@@ -60,7 +60,7 @@ model Fee_Component {
   template_id  Int
   template     Fee_Template @relation(fields: [template_id], references: [id])
   name         String       // e.g., "Tuition", "Transport", "Lab"
-  amount       Float        // Amount per installment period
+  amount       Decimal      @db.Decimal(10, 2) // Use Decimal for financial data, not Float
   is_deleted   Boolean      @default(false)
   created_at   DateTime     @default(now())
   updated_at   DateTime     @updatedAt
@@ -68,6 +68,10 @@ model Fee_Component {
 
   @@index([template_id])
 }
+
+// Note: Fee_Component is NOT independently addressable via API.
+// Components are always created/updated/deleted as part of the Fee_Template
+// $transaction. Tenant isolation is enforced via template_id → Fee_Template.school_id.
 
 model Fee_Installment {
   id           Int          @id @default(autoincrement())
@@ -85,6 +89,9 @@ model Fee_Installment {
   @@index([template_id])
   @@index([due_date])
 }
+
+// Note: Fee_Installment is referenced by Fee_Payment. Controller MUST validate
+// that installment.template_id === assignment.template_id when recording payments.
 
 model Student_Fee_Assignment {
   id           Int          @id @default(autoincrement())
@@ -109,11 +116,13 @@ model Student_Fee_Assignment {
 
 model Fee_Payment {
   id              Int                    @id @default(autoincrement())
+  school_id       Int                    // Direct school_id for tenant isolation
+  school          School                 @relation(fields: [school_id], references: [id])
   assignment_id   Int
   assignment      Student_Fee_Assignment @relation(fields: [assignment_id], references: [id])
   installment_id  Int
   installment     Fee_Installment        @relation(fields: [installment_id], references: [id])
-  amount_paid     Float
+  amount_paid     Decimal                @db.Decimal(10, 2) // Use Decimal for financial data
   payment_date    DateTime               @db.Date
   payment_mode    PAYMENT_MODE
   receipt_number  String?
@@ -124,9 +133,11 @@ model Fee_Payment {
   updated_at      DateTime               @updatedAt
   deleted_at      DateTime?
 
+  @@index([school_id])
   @@index([assignment_id])
   @@index([installment_id])
   @@index([assignment_id, installment_id])
+  @@index([school_id, payment_date])
 }
 ```
 
@@ -139,6 +150,7 @@ fee_assignments  Student_Fee_Assignment[]
 // School model — add:
 fee_templates    Fee_Template[]
 fee_assignments  Student_Fee_Assignment[]
+fee_payments     Fee_Payment[]
 ```
 
 ### API Endpoints
@@ -184,7 +196,8 @@ fee_assignments  Student_Fee_Assignment[]
 | POST | `/` | `fee_assignment:create` | Assign template to a student |
 | POST | `/bulk` | `fee_assignment:create` | Bulk assign template to multiple students (e.g., entire class) |
 | GET | `/` | `fee_assignment:list` | List assignments (filter: student_id, template_id, classroom_id) |
-| DELETE | `/:id` | `fee_assignment:delete` | Remove assignment |
+| GET | `/:id` | `fee_assignment:read` | Get single assignment with template + payment summary |
+| DELETE | `/:id` | `fee_assignment:delete` | Soft delete assignment (only if no payments exist) |
 
 **Bulk assign request:**
 ```json
@@ -219,6 +232,13 @@ fee_assignments  Student_Fee_Assignment[]
   "receipt_number": "RCP-2025-001",
   "remarks": "Paid via PhonePe"
 }
+```
+
+**Critical validation rules:**
+1. Assignment must belong to `req.user.schoolId`
+2. **`assignment.template_id === installment.template_id`** — prevents linking payment to installment from a different template/school
+3. `school_id` on Fee_Payment is set from `req.user.schoolId`, never from client input
+4. `recorded_by` is set from `req.user.id`
 ```
 
 #### Fee Report (`/api/fee-report`)
@@ -291,9 +311,11 @@ fee_assignments  Student_Fee_Assignment[]
 
 ### Tenant Isolation
 - `Fee_Template.school_id` — filtered in every query
-- `Student_Fee_Assignment.school_id` — redundant but ensures fast tenant-scoped queries
-- `Fee_Payment` — tenant isolation via assignment → template → school_id chain, plus direct school_id validation in controller
-- Parent access: only their own child's data via parent_student_relationship check
+- `Student_Fee_Assignment.school_id` — direct school_id for fast tenant-scoped queries
+- `Fee_Payment.school_id` — direct school_id field, set from JWT, filtered in every query
+- `Fee_Component` / `Fee_Installment` — no direct school_id (not independently addressable via API; always accessed through template)
+- **Cross-reference validation**: when recording payment, controller MUST verify `assignment.template_id === installment.template_id` to prevent cross-template/cross-school linkage
+- Parent access: only their own child's data via `parent_student_relationship` check in controller. Parent with `fee_report:read` can only access `/fee-report/student/:studentId` where studentId is their linked child
 
 ---
 
@@ -329,6 +351,7 @@ model School_Event {
 
   @@index([school_id])
   @@index([school_id, event_date])
+  @@index([school_id, classroom_id])
   @@index([audience])
 }
 ```
@@ -380,8 +403,9 @@ events_created  School_Event[]
 **Key behavior:**
 - `classroom_id` required when audience is `SPECIFIC_CLASS` or `SPECIFIC_SECTION`
 - `classroom_id` must be null when audience is `EVERYONE`, `ALL_STUDENTS`, `ALL_TEACHERS`, `ALL_PARENTS`
-- Validation enforces this in Zod schema
+- Validation enforces this in Zod schema using `.refine()`
 - `start_time`/`end_time` required when `is_all_day` is false
+- `start_time`/`end_time` format: `HH:MM` (24-hour) — Zod validates with `.regex(/^([01]\d|2[0-3]):[0-5]\d$/)`
 
 ### RBAC Matrix
 
@@ -431,7 +455,15 @@ model Classroom {
 Update unique constraint:
 ```prisma
 @@unique([school_id, name, section, academic_year])  // Allows "10-A" in 2025-26 AND 2026-27
+@@index([school_id, academic_year])
 ```
+
+**Migration strategy for existing data:**
+- `academic_year` is a new required field on an existing table
+- Migration: add column with default value `'2025-2026'` first, then remove default
+- All existing classrooms get backfilled to `'2025-2026'`
+- SQL: `ALTER TABLE "Classroom" ADD COLUMN "academic_year" TEXT NOT NULL DEFAULT '2025-2026';`
+- After backfill, add the unique constraint
 
 Add `PROMOTION` to `ENTITY_TYPE` enum.
 
@@ -494,11 +526,13 @@ Query params: ?source_classroom_id=15
 ```
 
 **Behavior:**
-- Validates source and target classrooms belong to same school
+- Validates source and target classrooms belong to same school (`req.user.schoolId`)
+- Validates source and target are in **different academic years** (prevents same-year transfers via this endpoint)
 - Validates all student_ids are in source classroom and not deleted
 - Updates `classroom_id` to target for all selected students in single `$transaction`
-- Audit log: one entry per student (entity_type: PROMOTION, before: old classroom_id, after: new classroom_id)
-- Returns count of promoted students
+- Audit log: one entry per student (`entity_type: STUDENT`, `action_type: UPDATE`, before_data: `{ classroom_id: old }`, after_data: `{ classroom_id: new }`)
+- Students already in target class are skipped silently (idempotent)
+- Returns count of promoted students and list of skipped student_ids
 
 ### RBAC Matrix
 
@@ -526,6 +560,7 @@ FEE_TEMPLATE_DELETE: 'fee_template:delete',
 FEE_TEMPLATE_LIST: 'fee_template:list',
 
 FEE_ASSIGNMENT_CREATE: 'fee_assignment:create',
+FEE_ASSIGNMENT_READ: 'fee_assignment:read',
 FEE_ASSIGNMENT_LIST: 'fee_assignment:list',
 FEE_ASSIGNMENT_DELETE: 'fee_assignment:delete',
 
@@ -552,7 +587,8 @@ PROMOTION_READ: 'promotion:read',
 ## 5. System Roles Updates
 
 ### SCHOOL_ADMIN — gets all new permissions
-### TEACHER — gets: EVENT_CREATE, EVENT_READ, EVENT_UPDATE, EVENT_LIST
+### TEACHER — gets: EVENT_CREATE, EVENT_READ, EVENT_UPDATE, EVENT_DELETE, EVENT_LIST
+**Teacher event scoping (ABAC enforcement in controller):** Teachers can only create/update/delete events where `audience` is `SPECIFIC_CLASS` or `SPECIFIC_SECTION` AND `classroom_id` is one of their assigned classrooms (classrooms where they are class_teacher or have lectures). School-wide events (EVERYONE, ALL_STUDENTS, etc.) can only be created by School Admin / Owner.
 ### PARENT — gets: FEE_REPORT_READ (own child only), EVENT_READ, EVENT_LIST
 ### BUS_INCHARGE — gets: EVENT_READ, EVENT_LIST
 
@@ -578,8 +614,13 @@ Since the user emphasized easy-to-learn UX:
 1. Student transfers mid-year → admin manually adjusts assignment (remove old, add new with partial)
 2. Partial payment → system tracks amount_paid vs amount_due per installment
 3. Overpayment → allowed (amount_paid > amount_due), shows as credit
-4. Template modification after assignments exist → only affects un-paid future installments (audit logged)
+4. Template update rules:
+   - Template name, description, academic_year: always updatable
+   - Components: can add new ones. Existing components can be updated (name, amount) or soft-deleted only if no payments reference their template's installments. This is a safety check — don't silently change amounts on already-paid installments.
+   - Installments: can add new ones. Existing installments can update label/due_date. Cannot delete an installment that has payments.
+   - All updates are audit logged with before/after data
 5. Duplicate receipt number → allowed across schools (unique only within school would need extra logic — skip for MVP)
+6. Fee_Assignment delete: only allowed if no payments exist for that assignment. If payments exist, return 409 with message "Cannot remove assignment with existing payments"
 
 ### Event Calendar
 1. Past-date events → allowed (for record-keeping)
