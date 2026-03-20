@@ -111,9 +111,10 @@ All forms use React Hook Form + Zod resolver (already installed).
 
 **Create page (`/students/new`):**
 - Sections:
-  1. Personal Information: first_name*, last_name, gender* (select), date_of_birth (date picker), blood_group, aadhaar_number
-  2. Academic Details: classroom_id* (select from API), admission_number*, bus_id (select from API, optional)
-  3. Address: address_line, city, state, pincode
+  1. Personal Information: first_name*, last_name*, middle_name, gender* (select), date_of_birth* (date picker), blood_group
+  2. Academic Details: classroom_id* (select from API), admission_number*, bus_id (select from API, optional), admission_date, joining_date
+  3. Address*: street, landmark, city*, state*, pincode* (6 digits), country (default "India")
+- Note: `school_id` is NOT in the payload — backend derives it from `req.user.schoolId`
 - Submit → POST `/api/student/` → toast success → navigate to `/students`
 - Cancel → navigate back
 
@@ -133,8 +134,9 @@ All forms use React Hook Form + Zod resolver (already installed).
 - Actions: Edit button, Delete button (permission-gated)
 
 **API:** `src/lib/api/students.ts`
+Note: The `get<T>()` helper in `client.ts` already unwraps the `ApiResponse` envelope, so API functions return the inner type directly.
 ```
-studentApi.list(params: { page, limit, search, classroom_id, gender }) → PaginatedResponse<Student>
+studentApi.list(params: { page, limit, name, classroom_id, gender }) → PaginatedData<Student>
 studentApi.get(id) → Student (with relations)
 studentApi.create(data) → Student
 studentApi.update(id, data) → Student
@@ -160,24 +162,29 @@ updateStudentSchema — Partial of create schema
 
 **Route:** `/teachers`
 
+**Important:** Teacher is a domain profile linked to a User. The create form requires a `user_id` — meaning the User must exist first. Email/mobile live on the User record, not the Teacher model.
+
 **List page (`/teachers`):**
-- DataTable columns: Name (avatar + name), Email, Mobile, Type (PGT/TGT/NTT badge), Actions
-- Filters: Type (dropdown: PGT/TGT/NTT), Search (name/email)
+- DataTable columns: Name (avatar + first_name + last_name), Department, Type (PGT/TGT/NTT badge), Qualification, Actions
+- Filters: Search (name only — backend `getAllSchema` only supports `name` filter)
+- Note: Backend teacher list does NOT support `type` filter or `page`/`limit` pagination params currently
 - Actions: View, Edit, Delete
 - "Add Teacher" button (permission: `teacher:create`)
 
 **Create page (`/teachers/new`):**
 - Sections:
-  1. Personal Information: first_name*, last_name, email*, country_code + mobile_number*, gender
-  2. Professional Details: teacher_type* (select: PGT/TGT/NTT), qualifications
-  3. Address: address_line, city, state, pincode
+  1. Link User: user_id* (searchable dropdown of existing Users — required)
+  2. Personal Information: first_name*, last_name*, middle_name, gender* (select), joining_date
+  3. Professional Details: type* (select: PGT/TGT/NTT), department*, qualification
+  4. Address*: street, landmark, city*, state*, pincode* (6 digits), country (default "India")
+- Note: `school_id` is in the backend validator but derived from auth context
 - Submit → POST `/api/teacher/`
 
 **Edit page (`/teachers/:id/edit`):**
 - Same form, pre-filled
 
 **Detail page (`/teachers/:id`):**
-- Header card: avatar, name, email, type badge
+- Header card: avatar, name, department, type badge
 - Tabs:
   - **Overview**: Personal info, Professional details, Address
   - **Subjects**: List of assigned subjects (from API)
@@ -185,7 +192,16 @@ updateStudentSchema — Partial of create schema
   - **Attendance**: Placeholder
 - Actions: Edit, Delete
 
-**API/Hooks/Validators:** Same pattern as students
+**API:** `src/lib/api/teachers.ts`
+```
+teacherApi.list(params: { name }) → Teacher[]
+teacherApi.get(id) → Teacher (with relations)
+teacherApi.create(data) → Teacher
+teacherApi.update(id, data) → Teacher
+teacherApi.delete(id) → void
+```
+
+**Hooks/Validators:** Same pattern as students
 
 ### 4.3 Classrooms
 
@@ -197,7 +213,7 @@ updateStudentSchema — Partial of create schema
 - Actions: View, Edit, Delete
 
 **Create (slide-out sheet):**
-- Fields: name*, section*, academic_year*, class_teacher_id (teacher dropdown)
+- Fields: name*, section*, room_number*, academic_year* (YYYY-YYYY format), class_teacher_id* (teacher dropdown)
 - Opens as right-side Sheet component over list
 
 **Edit (slide-out sheet):**
@@ -205,7 +221,7 @@ updateStudentSchema — Partial of create schema
 
 **Detail page (`/classrooms/:id`):**
 - Simple info page (no tabs)
-- Shows: name, section, year, class teacher link
+- Shows: name, section, room number, year, class teacher link
 - Sections: Student list (mini table), Assigned subjects list
 - Actions: Edit, Delete
 
@@ -215,10 +231,10 @@ updateStudentSchema — Partial of create schema
 
 **List page (`/subjects`):**
 - DataTable columns: Subject Name (from catalog), Classroom, Teacher, Passing Marks, Actions
-- Filters: Classroom (dropdown), Teacher (dropdown)
+- Filters: class_id (dropdown), teacher_id (dropdown) — matches backend `listSchema`
 
 **Create (slide-out sheet):**
-- Fields: subject_catalog_id* (dropdown), classroom_id* (dropdown), teacher_id (dropdown), passing_marks
+- Fields: subject_catalog_id* (dropdown), class_id* (dropdown), teacher_id* (required — backend enforces), passing_marks*
 - Catalog dropdown populated from `/api/subject-catalog/`
 
 **Edit (slide-out sheet):**
@@ -235,13 +251,26 @@ All UI actions are gated by the existing `usePermission()` hook:
 
 | Action | Permission |
 |--------|-----------|
-| View student list | `student:list` |
-| Create student | `student:create` |
-| Edit student | `student:update` |
-| Delete student | `student:delete` |
-| View teacher list | `teacher:list` |
-| Create teacher | `teacher:create` |
-| (same pattern for classroom, subject) | |
+| View student list | `student:list` (`PERMISSIONS.STUDENT_LIST`) |
+| View student detail | `student:read` (`PERMISSIONS.STUDENT_READ`) |
+| Create student | `student:create` (`PERMISSIONS.STUDENT_CREATE`) |
+| Edit student | `student:update` (`PERMISSIONS.STUDENT_UPDATE`) |
+| Delete student | `student:delete` (`PERMISSIONS.STUDENT_DELETE`) |
+| View teacher list | `teacher:list` (`PERMISSIONS.TEACHER_LIST`) |
+| View teacher detail | `teacher:read` (`PERMISSIONS.TEACHER_READ`) |
+| Create teacher | `teacher:create` (`PERMISSIONS.TEACHER_CREATE`) |
+| Edit teacher | `teacher:update` (`PERMISSIONS.TEACHER_UPDATE`) |
+| Delete teacher | `teacher:delete` (`PERMISSIONS.TEACHER_DELETE`) |
+| View classroom list | `classroom:list` (`PERMISSIONS.CLASSROOM_LIST`) |
+| View classroom detail | `classroom:read` (`PERMISSIONS.CLASSROOM_READ`) |
+| Create classroom | `classroom:create` (`PERMISSIONS.CLASSROOM_CREATE`) |
+| Edit classroom | `classroom:update` (`PERMISSIONS.CLASSROOM_UPDATE`) |
+| Delete classroom | `classroom:delete` (`PERMISSIONS.CLASSROOM_DELETE`) |
+| View subject list | `subject:list` (`PERMISSIONS.SUBJECT_LIST`) |
+| View subject detail | `subject:read` (`PERMISSIONS.SUBJECT_READ`) |
+| Create subject | `subject:create` (`PERMISSIONS.SUBJECT_CREATE`) |
+| Edit subject | `subject:update` (`PERMISSIONS.SUBJECT_UPDATE`) |
+| Delete subject | `subject:delete` (`PERMISSIONS.SUBJECT_DELETE`) |
 
 - Buttons/actions hidden when user lacks permission
 - Platform Admin and School Owner bypass all checks (existing hook handles this)
@@ -313,7 +342,19 @@ No new npm packages needed. Everything is already installed:
 
 ---
 
-## 8. Out of Scope
+## 8. Pre-requisite Fix: Middleware Cookie/Token Mismatch
+
+The existing `middleware.ts` checks `request.cookies.get('accessToken')` but the auth flow stores the token in `sessionStorage` (not cookies) and sends it as a `Bearer` header. This means the middleware will redirect authenticated users to `/login` on every server-side navigation.
+
+**Fix:** Update the login flow to also set an `accessToken` cookie (httpOnly: false, since middleware needs to read it) alongside sessionStorage. The cookie is used only by middleware for route protection; the Authorization header remains the source of truth for API calls.
+
+Alternatively, remove the cookie check from middleware and rely purely on client-side redirect from `AuthProvider`. The simpler option.
+
+This must be fixed before any new dashboard pages will work.
+
+---
+
+## 9. Out of Scope
 
 - Real dashboard stats (Phase B)
 - Attendance, Marks, Fees tab content (placeholder only — built in later phases)
