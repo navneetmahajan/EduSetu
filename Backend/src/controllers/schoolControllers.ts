@@ -182,8 +182,18 @@ export const update = async (req: AuthenticatedRequest, res: Response, next: Nex
         const { id } = idParamSchema.parse(req.params);
         const userId = req.user!.id;
 
-        const isSchoolExists = await prisma.school.findUnique({ where: { id, is_active: true, is_deleted: false } });
+        const isSchoolExists = await prisma.school.findUnique({ where: { id, is_deleted: false } });
         if (!isSchoolExists) throw new APIError({ status: 404, message: "The school does not exist" });
+
+        const authReq = req as AuthenticatedRequest;
+        if (authReq.user?.role !== 'SUPERADMIN') {
+            if (payload.is_active !== undefined) {
+                throw new APIError({ status: 403, message: "Only platform admin can change school activation status" });
+            }
+            if (payload.subscription_plan !== undefined) {
+                throw new APIError({ status: 403, message: "Only platform admin can change subscription plan" });
+            }
+        }
 
         // Separate address from school fields
         const { address, ...schoolData } = payload;
