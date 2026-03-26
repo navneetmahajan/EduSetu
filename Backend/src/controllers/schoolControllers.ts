@@ -24,6 +24,7 @@ export const show = async (req: Request, res: Response, next: NextFunction): Pro
             select: {
                 id: true,
                 name: true,
+                code: true,
                 affiliation_board: true,
                 affiliation_number: true,
                 school_type: true,
@@ -31,7 +32,17 @@ export const show = async (req: Request, res: Response, next: NextFunction): Pro
                 mobile_number: true,
                 email: true,
                 subscription_plan: true,
+                is_active: true,
+                created_at: true,
                 address: true,
+                _count: {
+                    select: {
+                        students: { where: { is_deleted: false } },
+                        teachers: { where: { is_deleted: false } },
+                        classrooms: { where: { is_deleted: false } },
+                        buses: { where: { is_deleted: false } },
+                    }
+                }
             }
         });
 
@@ -59,6 +70,7 @@ export const allSchools = async (req: Request, res: Response, next: NextFunction
             select: {
                 id: true,
                 name: true,
+                code: true,
                 affiliation_board: true,
                 affiliation_number: true,
                 school_type: true,
@@ -67,6 +79,8 @@ export const allSchools = async (req: Request, res: Response, next: NextFunction
                 mobile_number: true,
                 email: true,
                 subscription_plan: true,
+                is_active: true,
+                created_at: true,
                 address: {
                     select: {
                         id: true,
@@ -76,6 +90,14 @@ export const allSchools = async (req: Request, res: Response, next: NextFunction
                         state: true,
                         pincode: true,
                         country: true
+                    }
+                },
+                _count: {
+                    select: {
+                        students: { where: { is_deleted: false } },
+                        teachers: { where: { is_deleted: false } },
+                        classrooms: { where: { is_deleted: false } },
+                        buses: { where: { is_deleted: false } },
                     }
                 }
             },
