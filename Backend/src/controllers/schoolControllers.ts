@@ -227,6 +227,48 @@ export const update = async (req: AuthenticatedRequest, res: Response, next: Nex
     }
 }
 
+export const stats = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const [schoolCounts, studentCount, teacherCount, planCounts] = await Promise.all([
+            prisma.school.groupBy({
+                by: ['is_active'],
+                where: { is_deleted: false },
+                _count: true,
+            }),
+            prisma.student.count({ where: { is_deleted: false } }),
+            prisma.teacher.count({ where: { is_deleted: false } }),
+            prisma.school.groupBy({
+                by: ['subscription_plan'],
+                where: { is_deleted: false },
+                _count: true,
+            }),
+        ]);
+
+        const activeSchools = schoolCounts.find(g => g.is_active === true)?._count ?? 0;
+        const inactiveSchools = schoolCounts.find(g => g.is_active === false)?._count ?? 0;
+
+        const schoolsByPlan: Record<string, number> = {};
+        for (const g of planCounts) {
+            schoolsByPlan[g.subscription_plan] = g._count;
+        }
+
+        sendResponse(res, {
+            statusCode: 200,
+            message: "Platform stats retrieved successfully",
+            data: {
+                totalSchools: activeSchools + inactiveSchools,
+                activeSchools,
+                inactiveSchools,
+                totalStudents: studentCount,
+                totalTeachers: teacherCount,
+                schoolsByPlan,
+            }
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 export const remove = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
         const { id } = idParamSchema.parse(req.params);
