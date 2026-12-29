@@ -4,6 +4,7 @@ import { ROLE } from '@prisma/client';
 const ROLE_VALUES = Object.values(ROLE) as [string, ...string[]];
 
 export const signInSchema = z.object({
+    country_code: z.string().trim().min(1, 'Country code is required'),
     mobile_number: z.string().min(10, "Mobile number is required").max(15).trim(),
     password: z.string().min(1, "Password is required").max(128).trim()
 });

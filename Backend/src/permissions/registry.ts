@@ -125,6 +125,13 @@ export const PERMISSIONS = {
     LECTURE_DELETE: 'lecture:delete',
     LECTURE_LIST: 'lecture:list',
 
+    // Timetable management
+    TIMETABLE_CREATE: 'timetable:create',
+    TIMETABLE_READ: 'timetable:read',
+    TIMETABLE_UPDATE: 'timetable:update',
+    TIMETABLE_DELETE: 'timetable:delete',
+    TIMETABLE_LIST: 'timetable:list',
+
     // Fee template management
     FEE_TEMPLATE_CREATE: 'fee_template:create',
     FEE_TEMPLATE_READ: 'fee_template:read',

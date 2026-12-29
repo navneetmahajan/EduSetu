@@ -4,7 +4,7 @@ import APIError from "../utils/APIError.js";
 import { sendResponse } from "../utils/sendResponse.js";
 import { ACTION_TYPE, createLog } from "../utils/logs.js";
 import { ENTITY_TYPE } from "@prisma/client";
-import { BulkCreateInput, CreateAttendanceInput, UpdateAttendanceInput } from "../validators/attendanceValidators.js";
+import type { BulkCreateInput, CreateAttendanceInput, UpdateAttendanceInput } from "../validators/attendanceValidators.js";
 
 interface AuthenticatedRequest extends Request {
     user?: { id: number; role: string; schoolId?: number };
@@ -33,7 +33,7 @@ export const show = async (req: Request, res: Response, next: NextFunction) => {
             throw new APIError({ status: 404, message: "Attendance record not found" });
         }
 
-        sendResponse(res, 200, "Attendance retrieved successfully", attendance);
+        sendResponse(res, { statusCode: 200, message: "Attendance retrieved successfully", data: attendance });
     } catch (error) {
         next(error);
     }
@@ -89,19 +89,20 @@ export const list = async (req: Request, res: Response, next: NextFunction) => {
                 prisma.attendance.findMany(queryArgs)
             ]);
 
-            return sendResponse(res, 200, "Attendance records retrieved", {
+            return sendResponse(res, { statusCode: 200, message: "Attendance records retrieved", data: {
                 data,
                 meta: {
-                    total,
-                    page: pageNumber,
-                    limit: pageSize,
-                    totalPages: Math.ceil(total / pageSize)
+                    totalCount: total,
+                    totalPages: Math.ceil(total / pageSize),
+                    currentPage: pageNumber,
+                    itemsPerPage: pageSize,
+                    hasNextPage: pageNumber * pageSize < total
                 }
-            });
+            } });
         }
 
         const data = await prisma.attendance.findMany(queryArgs);
-        sendResponse(res, 200, "Attendance records retrieved", data);
+        sendResponse(res, { statusCode: 200, message: "Attendance records retrieved", data: data });
     } catch (error) {
         next(error);
     }
@@ -116,21 +117,21 @@ export const create = async (req: Request, res: Response, next: NextFunction) =>
 
         if (data.student_id) {
             const student = await prisma.student.findFirst({
-                where: { id: data.student_id, school_id: user.schoolId, is_deleted: false }
+                where: { id: data.student_id, school_id: user.schoolId!, is_deleted: false }
             });
             if (!student) throw new APIError({ status: 404, message: "Student not found in this school" });
         }
 
         if (data.teacher_id) {
             const teacher = await prisma.teacher.findFirst({
-                where: { id: data.teacher_id, school_id: user.schoolId, is_deleted: false }
+                where: { id: data.teacher_id, school_id: user.schoolId!, is_deleted: false }
             });
             if (!teacher) throw new APIError({ status: 404, message: "Teacher not found in this school" });
         }
 
         const result = await prisma.$transaction(async (tx) => {
             const criteria = {
-                school_id: user.schoolId,
+                school_id: user.schoolId!,
                 date: new Date(data.date),
                 type: data.type,
                 ...(data.student_id && { student_id: data.student_id }),
@@ -146,13 +147,13 @@ export const create = async (req: Request, res: Response, next: NextFunction) =>
                     where: { id: existing.id },
                     data: {
                         status: data.status,
-                        notes: data.notes,
+                        notes: data.notes ?? null,
                         marked_by: user.id,
                         is_deleted: false
                     }
                 });
 
-                await createLog(tx, {
+                await createLog({
                     user_id: user.id,
                     school_id: user.schoolId!,
                     action_type: ACTION_TYPE.UPDATE,
@@ -160,36 +161,35 @@ export const create = async (req: Request, res: Response, next: NextFunction) =>
                     entity_id: attendanceRecord.id,
                     before_data: existing,
                     after_data: attendanceRecord
-                });
+                }, tx);
             } else {
                 attendanceRecord = await tx.attendance.create({
                     data: {
                         school_id: user.schoolId!,
                         date: new Date(data.date),
                         type: data.type,
-                        student_id: data.student_id,
-                        teacher_id: data.teacher_id,
+                        student_id: data.student_id ?? null,
+                        teacher_id: data.teacher_id ?? null,
                         status: data.status,
-                        notes: data.notes,
+                        notes: data.notes ?? null,
                         marked_by: user.id
                     }
                 });
 
-                await createLog(tx, {
+                await createLog({
                     user_id: user.id,
                     school_id: user.schoolId!,
                     action_type: ACTION_TYPE.CREATE,
                     entity_type: ENTITY_TYPE.ATTENDANCE,
                     entity_id: attendanceRecord.id,
-                    before_data: null,
                     after_data: attendanceRecord
-                });
+                }, tx);
             }
 
             return attendanceRecord;
         });
 
-        sendResponse(res, 201, "Attendance marked successfully", result);
+        sendResponse(res, { statusCode: 201, message: "Attendance marked successfully", data: result });
     } catch (error) {
         next(error);
     }
@@ -247,14 +247,14 @@ export const bulkCreate = async (req: Request, res: Response, next: NextFunction
                         : { school_id_date_teacher_id_type: { school_id: schoolId, date: date, teacher_id: entry.teacher_id!, type: 'TEACHER' } },
                     update: {
                         status: entry.status,
-                        notes: entry.notes,
+                        notes: entry.notes ?? null,
                         marked_by: user.id,
                         is_deleted: false
                     },
                     create: {
                         ...uniqueCriteria,
                         status: entry.status,
-                        notes: entry.notes,
+                        notes: entry.notes ?? null,
                         marked_by: user.id
                     }
                 });
@@ -262,20 +262,19 @@ export const bulkCreate = async (req: Request, res: Response, next: NextFunction
 
             const records = await Promise.all(upserts);
 
-            await createLog(tx, {
+            await createLog({
                 user_id: user.id,
                 school_id: schoolId,
                 action_type: ACTION_TYPE.CREATE,
                 entity_type: ENTITY_TYPE.ATTENDANCE,
                 entity_id: records[0]?.id || 0,
-                before_data: null,
                 after_data: { count: records.length, date: date, type: data.type }
-            });
+            }, tx);
 
             return records;
         });
 
-        sendResponse(res, 201, "Bulk attendance marked successfully", { count: result.length });
+        sendResponse(res, { statusCode: 201, message: "Bulk attendance marked successfully", data: { count: result.length } });
     } catch (error) {
         next(error);
     }
@@ -291,7 +290,7 @@ export const update = async (req: Request, res: Response, next: NextFunction) =>
 
         const result = await prisma.$transaction(async (tx) => {
             const existing = await tx.attendance.findFirst({
-                where: { id, school_id: user.schoolId, is_deleted: false }
+                where: { id, school_id: user.schoolId!, is_deleted: false }
             });
 
             if (!existing) throw new APIError({ status: 404, message: "Attendance record not found" });
@@ -299,11 +298,12 @@ export const update = async (req: Request, res: Response, next: NextFunction) =>
             const updated = await tx.attendance.update({
                 where: { id },
                 data: {
-                    ...data
+                    ...(data.status !== undefined && { status: data.status }),
+                    ...(data.notes !== undefined && { notes: data.notes })
                 }
             });
 
-            await createLog(tx, {
+            await createLog({
                 user_id: user.id,
                 school_id: user.schoolId!,
                 action_type: ACTION_TYPE.UPDATE,
@@ -311,12 +311,12 @@ export const update = async (req: Request, res: Response, next: NextFunction) =>
                 entity_id: id,
                 before_data: existing,
                 after_data: updated
-            });
+            }, tx);
 
             return updated;
         });
 
-        sendResponse(res, 200, "Attendance updated successfully", result);
+        sendResponse(res, { statusCode: 200, message: "Attendance updated successfully", data: result });
     } catch (error) {
         next(error);
     }
@@ -331,7 +331,7 @@ export const remove = async (req: Request, res: Response, next: NextFunction) =>
 
         await prisma.$transaction(async (tx) => {
             const existing = await tx.attendance.findFirst({
-                where: { id, school_id: user.schoolId, is_deleted: false }
+                where: { id, school_id: user.schoolId!, is_deleted: false }
             });
 
             if (!existing) throw new APIError({ status: 404, message: "Attendance record not found" });
@@ -344,7 +344,7 @@ export const remove = async (req: Request, res: Response, next: NextFunction) =>
                 }
             });
 
-            await createLog(tx, {
+            await createLog({
                 user_id: user.id,
                 school_id: user.schoolId!,
                 action_type: ACTION_TYPE.DELETE,
@@ -352,10 +352,10 @@ export const remove = async (req: Request, res: Response, next: NextFunction) =>
                 entity_id: id,
                 before_data: existing,
                 after_data: deleted
-            });
+            }, tx);
         });
 
-        sendResponse(res, 200, "Attendance record deleted successfully");
+        sendResponse(res, { statusCode: 200, message: "Attendance record deleted successfully" });
     } catch (error) {
         next(error);
     }

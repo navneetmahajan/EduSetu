@@ -4,7 +4,7 @@ import APIError from "../utils/APIError.js";
 import { sendResponse } from "../utils/sendResponse.js";
 import { ACTION_TYPE, createLog } from "../utils/logs.js";
 import { ENTITY_TYPE } from "@prisma/client";
-import { BulkBusAttendanceInput } from "../validators/busAttendanceValidators.js";
+import type { BulkBusAttendanceInput } from "../validators/busAttendanceValidators.js";
 
 interface AuthenticatedRequest extends Request {
     user?: { id: number; role: string; schoolId?: number };
@@ -46,19 +46,20 @@ export const list = async (req: Request, res: Response, next: NextFunction) => {
                 prisma.bus_Attendance.findMany(queryArgs)
             ]);
 
-            return sendResponse(res, 200, "Bus attendance records retrieved", {
+            return sendResponse(res, { statusCode: 200, message: "Bus attendance records retrieved", data: {
                 data,
                 meta: {
-                    total,
-                    page: pageNumber,
-                    limit: pageSize,
-                    totalPages: Math.ceil(total / pageSize)
+                    totalCount: total,
+                    totalPages: Math.ceil(total / pageSize),
+                    currentPage: pageNumber,
+                    itemsPerPage: pageSize,
+                    hasNextPage: pageNumber * pageSize < total
                 }
-            });
+            } });
         }
 
         const data = await prisma.bus_Attendance.findMany(queryArgs);
-        sendResponse(res, 200, "Bus attendance records retrieved", data);
+        sendResponse(res, { statusCode: 200, message: "Bus attendance records retrieved", data: data });
     } catch (error) {
         next(error);
     }
@@ -122,20 +123,19 @@ export const bulkCreate = async (req: Request, res: Response, next: NextFunction
 
             const records = await Promise.all(upserts);
 
-            await createLog(tx, {
+            await createLog({
                 user_id: user.id,
                 school_id: schoolId,
                 action_type: ACTION_TYPE.CREATE,
                 entity_type: ENTITY_TYPE.BUS_ATTENDANCE,
                 entity_id: records[0]?.id || 0,
-                before_data: null,
                 after_data: { count: records.length, date: date, route_id: data.route_id }
-            });
+            }, tx);
 
             return records;
         });
 
-        sendResponse(res, 201, "Bulk bus attendance marked successfully", { count: result.length });
+        sendResponse(res, { statusCode: 201, message: "Bulk bus attendance marked successfully", data: { count: result.length } });
     } catch (error) {
         next(error);
     }

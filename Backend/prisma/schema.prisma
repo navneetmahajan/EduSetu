@@ -66,6 +66,17 @@ enum ENTITY_TYPE {
   FEE_PAYMENT
   FEE_ASSIGNMENT
   EVENT
+  TIMETABLE
+}
+
+enum DAY_OF_WEEK {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
 }
 
 enum GENDER {
@@ -102,6 +113,7 @@ model User {
   attendance_marked    Attendance[]      @relation("AttendanceMarker")
   bus_attendance_marked Bus_Attendance[] @relation("BusAttendanceMarker")
   events_created School_Event[]
+  timetables_created Timetable[]
 
   @@unique([country_code, mobile_number])
   @@index([email])
@@ -169,6 +181,7 @@ model School {
   fee_assignments             Student_Fee_Assignment[]
   fee_payments                Fee_Payment[]
   events                      School_Event[]
+  timetables                  Timetable[]
 }
 
 model Classroom {
@@ -190,6 +203,7 @@ model Classroom {
   subjects Subject[]
   lectures Lecture[]
   events   School_Event[]
+  timetable_entries Timetable_Entry[]
 
   @@unique([school_id, name, section, academic_year])
   @@index([school_id, academic_year])
@@ -220,6 +234,7 @@ model Teacher {
   subjects   Subject[]
   lectures   Lecture[]
   attendances Attendance[]
+  timetable_entries Timetable_Entry[]
 }
 
 model Student {
@@ -316,6 +331,7 @@ model Subject {
 
   student_marks Student_Marks[]
   lectures      Lecture[]
+  timetable_entries Timetable_Entry[]
 }
 
 model Subject_Catalog {
@@ -790,4 +806,61 @@ model Refresh_Token {
   @@index([user_id])
   @@index([token])
   @@index([expires_at])
+}
+
+model Timetable {
+  id            Int           @id @default(autoincrement())
+  school_id     Int
+  school        School        @relation(fields: [school_id], references: [id])
+  name          String
+  academic_year String
+  working_days  DAY_OF_WEEK[]
+  is_active     Boolean       @default(false)
+  created_by    Int
+  creator       User          @relation(fields: [created_by], references: [id])
+  is_deleted    Boolean       @default(false)
+  created_at    DateTime      @default(now())
+  updated_at    DateTime      @updatedAt
+  deleted_at    DateTime?
+
+  periods Timetable_Period[]
+  entries Timetable_Entry[]
+
+  @@index([school_id, academic_year])
+}
+
+model Timetable_Period {
+  id            Int       @id @default(autoincrement())
+  timetable_id  Int
+  timetable     Timetable @relation(fields: [timetable_id], references: [id])
+  period_number Int
+  start_time    String // "HH:MM", 24-hour
+  end_time      String
+  is_break      Boolean   @default(false)
+  label         String?
+
+  entries Timetable_Entry[]
+
+  @@unique([timetable_id, period_number])
+}
+
+model Timetable_Entry {
+  id           Int              @id @default(autoincrement())
+  timetable_id Int
+  timetable    Timetable        @relation(fields: [timetable_id], references: [id])
+  classroom_id Int
+  classroom    Classroom        @relation(fields: [classroom_id], references: [id])
+  period_id    Int
+  period       Timetable_Period @relation(fields: [period_id], references: [id])
+  day_of_week  DAY_OF_WEEK
+  teacher_id   Int
+  teacher      Teacher          @relation(fields: [teacher_id], references: [id])
+  subject_id   Int
+  subject      Subject          @relation(fields: [subject_id], references: [id])
+  created_at   DateTime         @default(now())
+
+  // A classroom, and a teacher, can only be in one place per slot
+  @@unique([timetable_id, classroom_id, day_of_week, period_id])
+  @@unique([timetable_id, teacher_id, day_of_week, period_id])
+  @@index([period_id])
 }

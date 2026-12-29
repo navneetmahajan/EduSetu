@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { ROLE } from "@prisma/client";
 import { evaluatePermission } from "../permissions/engine.js";
 import type { Permission } from "../permissions/registry.js";
 import APIError from "../utils/APIError.js";
@@ -22,13 +23,14 @@ export const requirePermission = (permission: Permission) =>
                 throw new APIError({ status: 401, message: "Authentication required" });
             }
 
-            if (!user.schoolId) {
+            // Platform admins have no school of their own; the engine allows them before any school lookup
+            if (!user.schoolId && user.role !== ROLE.SUPERADMIN) {
                 throw new APIError({ status: 400, message: "School context is required" });
             }
 
             const result = await evaluatePermission({
                 userId: user.id,
-                schoolId: user.schoolId,
+                schoolId: user.schoolId ?? 0,
                 permission,
                 audit: {
                     ip: req.ip,
@@ -83,4 +85,11 @@ export const platformOnly = () =>
         } catch (error) {
             next(error);
         }
+    };
+
+/** Allows a user to act on their own record, or a platform admin on any. Expects an :id param. */
+export const selfOrPlatformAdmin = () =>
+    (req: Request, res: Response, next: NextFunction) => {
+        if (req.user?.role === ROLE.SUPERADMIN || req.user?.id === Number(req.params.id)) return next();
+        next(new APIError({ status: 404, message: "User not found" }));
     };

@@ -9,7 +9,7 @@ import { FormSelect } from '@/components/molecules/FormSelect';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useTimetable, useSetClassroomSchedule } from '@/hooks/useTimetable';
+import { useTimetable, useTimetableView, useSetClassroomSchedule } from '@/hooks/useTimetable';
 import { useAllClassrooms } from '@/hooks/useClassrooms';
 import { useTeachers } from '@/hooks/useTeachers';
 import { useSubjects } from '@/hooks/useSubjects';
@@ -52,13 +52,29 @@ export default function SetSchedulePage() {
   const { data: subjectsData, isLoading: subjectsLoading } = useSubjects(
     selectedClassroomId ? { class_id: Number(selectedClassroomId) } : {},
   );
+  const { data: currentView, isFetching: viewLoading } = useTimetableView(
+    timetableId,
+    selectedClassroomId ? { classroom_id: Number(selectedClassroomId) } : {},
+  );
   const setSchedule = useSetClassroomSchedule();
 
-  // Reset cells when classroom changes
   useEffect(() => {
-    setCellValues({});
     setSaved(false);
   }, [selectedClassroomId]);
+
+  // Start from the saved schedule: saving replaces the classroom's whole week,
+  // so a blank grid would wipe every class the user did not re-enter.
+  useEffect(() => {
+    const cells: Record<string, string> = {};
+    for (const [day, slots] of Object.entries(currentView?.grid ?? {})) {
+      for (const slot of slots) {
+        if (!slot.entry?.subject || !slot.entry.teacher) continue;
+        cells[cellKey(slot.period_number, day as DayOfWeek, 'subject')] = String(slot.entry.subject.id);
+        cells[cellKey(slot.period_number, day as DayOfWeek, 'teacher')] = String(slot.entry.teacher.id);
+      }
+    }
+    setCellValues(cells);
+  }, [currentView]);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const classrooms = (classroomsData as any)?.data ?? (Array.isArray(classroomsData) ? classroomsData : []);
@@ -194,7 +210,7 @@ export default function SetSchedulePage() {
             <CardTitle className="text-base">Step 2 — Assign Subjects &amp; Teachers</CardTitle>
           </CardHeader>
           <CardContent>
-            {subjectsLoading ? (
+            {subjectsLoading || viewLoading ? (
               <div className="space-y-2">
                 <Skeleton className="h-8 w-full" />
                 <Skeleton className="h-8 w-full" />
@@ -282,7 +298,7 @@ export default function SetSchedulePage() {
                   </Button>
                   <Button
                     onClick={handleSubmit}
-                    disabled={setSchedule.isPending || !selectedClassroomId}
+                    disabled={setSchedule.isPending || viewLoading || !currentView}
                   >
                     {setSchedule.isPending ? 'Saving...' : 'Save Schedule'}
                   </Button>

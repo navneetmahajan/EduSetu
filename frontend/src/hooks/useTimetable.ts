@@ -110,6 +110,7 @@ export function useTimetableView(id: number, params: TimetableViewParams = {}) {
     queryKey: ['timetables', 'view', id, params],
     queryFn: () => timetableApi.view(id, params),
     staleTime: STALE_TIMES.short,
-    enabled: !!id,
+    // The API needs a classroom or a teacher to build the grid
+    enabled: !!id && !!(params.classroom_id || params.teacher_id),
   });
 }

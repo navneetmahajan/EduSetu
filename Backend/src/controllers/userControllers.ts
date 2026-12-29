@@ -8,6 +8,7 @@ import APIError from '../utils/APIError.js';
 import prisma from '../utils/prisma.js';
 import { generateAccessToken, generateRefreshToken, hashToken, getTokenExpiryDate } from '../utils/tokenUtils.js';
 import { sendResponse } from '../utils/sendResponse.js';
+import { resolvePermissions } from '../permissions/engine.js';
 import { paginate } from '../utils/paginate.js';
 import { signInSchema, registerSchema, updateSchema } from '../validators/userValidators.js';
 import { ACTION_TYPE, createLog } from '../utils/logs.js';
@@ -48,6 +49,7 @@ export const signIn = async (req: Request, res: Response, next: NextFunction): P
                     },
                 },
                 bus_staff: { select: { school_id: true } },
+                memberships: { where: { is_active: true }, select: { school_id: true }, orderBy: { id: 'asc' } },
             },
         });
 
@@ -77,6 +79,10 @@ export const signIn = async (req: Request, res: Response, next: NextFunction): P
             )];
             schoolId = schools[0]; // default to first school
         }
+
+        // Owners and admins may have no teacher/staff/parent profile, only a membership
+        schools = [...new Set([...schools, ...user.memberships.map(m => m.school_id)])];
+        schoolId ??= schools[0];
 
         // Generate access token (15 minutes)
         const accessToken = generateAccessToken({ id: user.id, role: user.role, schoolId });
@@ -193,6 +199,23 @@ export const getAllUsers = async (req: Request, res: Response, next: NextFunctio
             statusCode: 200,
             message: "Users retrieved successfully",
             data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+/**
+ * Current user's permissions in their active school. Used by the frontend for UI visibility only.
+ */
+export const myPermissions = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    try {
+        const { id, schoolId } = req.user!;
+        const resolved = await resolvePermissions(id, schoolId ?? 0);
+
+        sendResponse(res, {
+            statusCode: 200,
+            data: resolved ?? { permissions: [], isOwner: false, isPlatformAdmin: false }
         });
     } catch (error) {
         next(error);

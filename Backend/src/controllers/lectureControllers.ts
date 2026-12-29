@@ -20,7 +20,7 @@ export const show = async (req: Request, res: Response, next: NextFunction) => {
             where: {
                 id,
                 is_deleted: false,
-                classroom: { school_id: user.schoolId, is_deleted: false }
+                classroom: { school_id: user.schoolId!, is_deleted: false }
             },
             include: {
                 classroom: { select: { name: true, section: true } },
@@ -33,7 +33,7 @@ export const show = async (req: Request, res: Response, next: NextFunction) => {
             throw new APIError({ status: 404, message: "Lecture not found" });
         }
 
-        sendResponse(res, 200, "Lecture retrieved successfully", lecture);
+        sendResponse(res, { statusCode: 200, message: "Lecture retrieved successfully", data: lecture });
     } catch (error) {
         next(error);
     }
@@ -48,7 +48,7 @@ export const list = async (req: Request, res: Response, next: NextFunction) => {
 
         const where: any = {
             is_deleted: false,
-            classroom: { school_id: user.schoolId, is_deleted: false }
+            classroom: { school_id: user.schoolId!, is_deleted: false }
         };
 
         if (classroom_id) where.classroom_id = Number(classroom_id);
@@ -79,19 +79,20 @@ export const list = async (req: Request, res: Response, next: NextFunction) => {
                 prisma.lecture.findMany(queryArgs)
             ]);
 
-            return sendResponse(res, 200, "Lectures retrieved", {
+            return sendResponse(res, { statusCode: 200, message: "Lectures retrieved", data: {
                 data,
                 meta: {
-                    total,
-                    page: pageNumber,
-                    limit: pageSize,
-                    totalPages: Math.ceil(total / pageSize)
+                    totalCount: total,
+                    totalPages: Math.ceil(total / pageSize),
+                    currentPage: pageNumber,
+                    itemsPerPage: pageSize,
+                    hasNextPage: pageNumber * pageSize < total
                 }
-            });
+            } });
         }
 
         const data = await prisma.lecture.findMany(queryArgs);
-        sendResponse(res, 200, "Lectures retrieved", data);
+        sendResponse(res, { statusCode: 200, message: "Lectures retrieved", data: data });
     } catch (error) {
         next(error);
     }
@@ -104,17 +105,17 @@ export const create = async (req: Request, res: Response, next: NextFunction) =>
 
         const data = req.body;
 
-        const classroom = await prisma.classroom.findFirst({ where: { id: data.classroom_id, school_id: user.schoolId, is_deleted: false } });
+        const classroom = await prisma.classroom.findFirst({ where: { id: data.classroom_id, school_id: user.schoolId!, is_deleted: false } });
         if (!classroom) throw new APIError({ status: 404, message: "Classroom not found in this school" });
 
-        const teacher = await prisma.teacher.findFirst({ where: { id: data.teacher_id, school_id: user.schoolId, is_deleted: false } });
+        const teacher = await prisma.teacher.findFirst({ where: { id: data.teacher_id, school_id: user.schoolId!, is_deleted: false } });
         if (!teacher) throw new APIError({ status: 404, message: "Teacher not found in this school" });
 
         const subject = await prisma.subject.findFirst({
             where: {
                 id: data.subject_id,
                 is_deleted: false,
-                class: { school_id: user.schoolId, is_deleted: false }
+                class: { school_id: user.schoolId!, is_deleted: false }
             }
         });
         if (!subject) throw new APIError({ status: 404, message: "Subject not found in this school" });
@@ -143,20 +144,19 @@ export const create = async (req: Request, res: Response, next: NextFunction) =>
                 }
             });
 
-            await createLog(tx, {
+            await createLog({
                 user_id: user.id,
                 school_id: user.schoolId!,
                 action_type: ACTION_TYPE.CREATE,
                 entity_type: ENTITY_TYPE.LECTURE,
                 entity_id: lecture.id,
-                before_data: null,
                 after_data: lecture
-            });
+            }, tx);
 
             return lecture;
         });
 
-        sendResponse(res, 201, "Lecture created successfully", result);
+        sendResponse(res, { statusCode: 201, message: "Lecture created successfully", data: result });
     } catch (error) {
         next(error);
     }
@@ -172,10 +172,21 @@ export const update = async (req: Request, res: Response, next: NextFunction) =>
 
         const result = await prisma.$transaction(async (tx) => {
             const existing = await tx.lecture.findFirst({
-                where: { id, is_deleted: false, classroom: { school_id: user.schoolId, is_deleted: false } }
+                where: { id, is_deleted: false, classroom: { school_id: user.schoolId!, is_deleted: false } }
             });
 
             if (!existing) throw new APIError({ status: 404, message: "Lecture not found" });
+
+            // Referenced records must belong to this school too
+            if (data.classroom_id && !await tx.classroom.findFirst({ where: { id: data.classroom_id, school_id: user.schoolId!, is_deleted: false }, select: { id: true } })) {
+                throw new APIError({ status: 404, message: "Classroom not found in this school" });
+            }
+            if (data.teacher_id && !await tx.teacher.findFirst({ where: { id: data.teacher_id, school_id: user.schoolId!, is_deleted: false }, select: { id: true } })) {
+                throw new APIError({ status: 404, message: "Teacher not found in this school" });
+            }
+            if (data.subject_id && !await tx.subject.findFirst({ where: { id: data.subject_id, is_deleted: false, class: { school_id: user.schoolId!, is_deleted: false } }, select: { id: true } })) {
+                throw new APIError({ status: 404, message: "Subject not found in this school" });
+            }
 
             if (data.classroom_id || data.day_of_week || data.period_number) {
                 const checkClassroomId = data.classroom_id || existing.classroom_id;
@@ -202,7 +213,7 @@ export const update = async (req: Request, res: Response, next: NextFunction) =>
                 data
             });
 
-            await createLog(tx, {
+            await createLog({
                 user_id: user.id,
                 school_id: user.schoolId!,
                 action_type: ACTION_TYPE.UPDATE,
@@ -210,12 +221,12 @@ export const update = async (req: Request, res: Response, next: NextFunction) =>
                 entity_id: id,
                 before_data: existing,
                 after_data: updated
-            });
+            }, tx);
 
             return updated;
         });
 
-        sendResponse(res, 200, "Lecture updated successfully", result);
+        sendResponse(res, { statusCode: 200, message: "Lecture updated successfully", data: result });
     } catch (error) {
         next(error);
     }
@@ -230,7 +241,7 @@ export const remove = async (req: Request, res: Response, next: NextFunction) =>
 
         await prisma.$transaction(async (tx) => {
             const existing = await tx.lecture.findFirst({
-                where: { id, is_deleted: false, classroom: { school_id: user.schoolId, is_deleted: false } }
+                where: { id, is_deleted: false, classroom: { school_id: user.schoolId!, is_deleted: false } }
             });
 
             if (!existing) throw new APIError({ status: 404, message: "Lecture not found" });
@@ -243,7 +254,7 @@ export const remove = async (req: Request, res: Response, next: NextFunction) =>
                 }
             });
 
-            await createLog(tx, {
+            await createLog({
                 user_id: user.id,
                 school_id: user.schoolId!,
                 action_type: ACTION_TYPE.DELETE,
@@ -251,10 +262,10 @@ export const remove = async (req: Request, res: Response, next: NextFunction) =>
                 entity_id: id,
                 before_data: existing,
                 after_data: deleted
-            });
+            }, tx);
         });
 
-        sendResponse(res, 200, "Lecture deleted successfully");
+        sendResponse(res, { statusCode: 200, message: "Lecture deleted successfully" });
     } catch (error) {
         next(error);
     }

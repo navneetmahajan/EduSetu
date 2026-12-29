@@ -20,7 +20,7 @@ export const show = async (req: Request, res: Response, next: NextFunction) => {
             where: {
                 id,
                 is_deleted: false,
-                student: { school_id: user.schoolId, is_deleted: false }
+                student: { school_id: user.schoolId!, is_deleted: false }
             },
             include: {
                 student: { select: { id: true, first_name: true, last_name: true } },
@@ -33,7 +33,7 @@ export const show = async (req: Request, res: Response, next: NextFunction) => {
             throw new APIError({ status: 404, message: "Marks record not found" });
         }
 
-        sendResponse(res, 200, "Marks retrieved successfully", marks);
+        sendResponse(res, { statusCode: 200, message: "Marks retrieved successfully", data: marks });
     } catch (error) {
         next(error);
     }
@@ -48,7 +48,7 @@ export const list = async (req: Request, res: Response, next: NextFunction) => {
 
         const where: any = {
             is_deleted: false,
-            student: { school_id: user.schoolId, is_deleted: false }
+            student: { school_id: user.schoolId!, is_deleted: false }
         };
 
         if (exam_id) where.exam_id = Number(exam_id);
@@ -79,19 +79,20 @@ export const list = async (req: Request, res: Response, next: NextFunction) => {
                 prisma.student_Marks.findMany(queryArgs)
             ]);
 
-            return sendResponse(res, 200, "Marks retrieved", {
+            return sendResponse(res, { statusCode: 200, message: "Marks retrieved", data: {
                 data,
                 meta: {
-                    total,
-                    page: pageNumber,
-                    limit: pageSize,
-                    totalPages: Math.ceil(total / pageSize)
+                    totalCount: total,
+                    totalPages: Math.ceil(total / pageSize),
+                    currentPage: pageNumber,
+                    itemsPerPage: pageSize,
+                    hasNextPage: pageNumber * pageSize < total
                 }
-            });
+            } });
         }
 
         const data = await prisma.student_Marks.findMany(queryArgs);
-        sendResponse(res, 200, "Marks retrieved", data);
+        sendResponse(res, { statusCode: 200, message: "Marks retrieved", data: data });
     } catch (error) {
         next(error);
     }
@@ -104,19 +105,19 @@ export const create = async (req: Request, res: Response, next: NextFunction) =>
 
         const data = req.body;
 
-        const exam = await prisma.exam.findFirst({ where: { id: data.exam_id, school_id: user.schoolId, is_deleted: false } });
+        const exam = await prisma.exam.findFirst({ where: { id: data.exam_id, school_id: user.schoolId!, is_deleted: false } });
         if (!exam) throw new APIError({ status: 404, message: "Exam not found in this school" });
 
         const subject = await prisma.subject.findFirst({
             where: {
                 id: data.subject_id,
                 is_deleted: false,
-                class: { school_id: user.schoolId, is_deleted: false }
+                class: { school_id: user.schoolId!, is_deleted: false }
             }
         });
         if (!subject) throw new APIError({ status: 404, message: "Subject not found in this school" });
 
-        const student = await prisma.student.findFirst({ where: { id: data.student_id, school_id: user.schoolId, is_deleted: false } });
+        const student = await prisma.student.findFirst({ where: { id: data.student_id, school_id: user.schoolId!, is_deleted: false } });
         if (!student) throw new APIError({ status: 404, message: "Student not found in this school" });
 
         const percentage = (data.marks_obtained / data.total_marks) * 100;
@@ -133,20 +134,19 @@ export const create = async (req: Request, res: Response, next: NextFunction) =>
                 }
             });
 
-            await createLog(tx, {
+            await createLog({
                 user_id: user.id,
                 school_id: user.schoolId!,
                 action_type: ACTION_TYPE.CREATE,
                 entity_type: ENTITY_TYPE.MARKS,
                 entity_id: marks.id,
-                before_data: null,
                 after_data: marks
-            });
+            }, tx);
 
             return marks;
         });
 
-        sendResponse(res, 201, "Marks created successfully", result);
+        sendResponse(res, { statusCode: 201, message: "Marks created successfully", data: result });
     } catch (error) {
         next(error);
     }
@@ -159,14 +159,14 @@ export const bulkCreate = async (req: Request, res: Response, next: NextFunction
 
         const data = req.body;
 
-        const exam = await prisma.exam.findFirst({ where: { id: data.exam_id, school_id: user.schoolId, is_deleted: false } });
+        const exam = await prisma.exam.findFirst({ where: { id: data.exam_id, school_id: user.schoolId!, is_deleted: false } });
         if (!exam) throw new APIError({ status: 404, message: "Exam not found in this school" });
 
         const subject = await prisma.subject.findFirst({
             where: {
                 id: data.subject_id,
                 is_deleted: false,
-                class: { school_id: user.schoolId, is_deleted: false }
+                class: { school_id: user.schoolId!, is_deleted: false }
             }
         });
         if (!subject) throw new APIError({ status: 404, message: "Subject not found in this school" });
@@ -214,20 +214,19 @@ export const bulkCreate = async (req: Request, res: Response, next: NextFunction
 
             const records = await Promise.all(promises);
 
-            await createLog(tx, {
+            await createLog({
                 user_id: user.id,
                 school_id: user.schoolId!,
                 action_type: ACTION_TYPE.CREATE,
                 entity_type: ENTITY_TYPE.MARKS,
                 entity_id: records[0]?.id || 0,
-                before_data: null,
                 after_data: { bulk_count: records.length, exam_id: data.exam_id, subject_id: data.subject_id }
-            });
+            }, tx);
 
             return records;
         });
 
-        sendResponse(res, 201, "Bulk marks created successfully", { count: result.length });
+        sendResponse(res, { statusCode: 201, message: "Bulk marks created successfully", data: { count: result.length } });
     } catch (error) {
         next(error);
     }
@@ -243,7 +242,7 @@ export const update = async (req: Request, res: Response, next: NextFunction) =>
 
         const result = await prisma.$transaction(async (tx) => {
             const existing = await tx.student_Marks.findFirst({
-                where: { id, is_deleted: false, student: { school_id: user.schoolId, is_deleted: false } }
+                where: { id, is_deleted: false, student: { school_id: user.schoolId!, is_deleted: false } }
             });
 
             if (!existing) throw new APIError({ status: 404, message: "Marks record not found" });
@@ -265,7 +264,7 @@ export const update = async (req: Request, res: Response, next: NextFunction) =>
                 }
             });
 
-            await createLog(tx, {
+            await createLog({
                 user_id: user.id,
                 school_id: user.schoolId!,
                 action_type: ACTION_TYPE.UPDATE,
@@ -273,12 +272,12 @@ export const update = async (req: Request, res: Response, next: NextFunction) =>
                 entity_id: id,
                 before_data: existing,
                 after_data: updated
-            });
+            }, tx);
 
             return updated;
         });
 
-        sendResponse(res, 200, "Marks updated successfully", result);
+        sendResponse(res, { statusCode: 200, message: "Marks updated successfully", data: result });
     } catch (error) {
         next(error);
     }
@@ -293,7 +292,7 @@ export const remove = async (req: Request, res: Response, next: NextFunction) =>
 
         await prisma.$transaction(async (tx) => {
             const existing = await tx.student_Marks.findFirst({
-                where: { id, is_deleted: false, student: { school_id: user.schoolId, is_deleted: false } }
+                where: { id, is_deleted: false, student: { school_id: user.schoolId!, is_deleted: false } }
             });
 
             if (!existing) throw new APIError({ status: 404, message: "Marks record not found" });
@@ -306,7 +305,7 @@ export const remove = async (req: Request, res: Response, next: NextFunction) =>
                 }
             });
 
-            await createLog(tx, {
+            await createLog({
                 user_id: user.id,
                 school_id: user.schoolId!,
                 action_type: ACTION_TYPE.DELETE,
@@ -314,10 +313,10 @@ export const remove = async (req: Request, res: Response, next: NextFunction) =>
                 entity_id: id,
                 before_data: existing,
                 after_data: deleted
-            });
+            }, tx);
         });
 
-        sendResponse(res, 200, "Marks deleted successfully");
+        sendResponse(res, { statusCode: 200, message: "Marks deleted successfully" });
     } catch (error) {
         next(error);
     }

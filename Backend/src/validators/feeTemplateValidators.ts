@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { queryBoolean } from './commonValidators.js';
 
 const componentSchema = z.object({
     name: z.string().min(1, "Component name is required").trim(),
@@ -29,7 +30,7 @@ export const updateSchema = z.object({
 
 export const listSchema = z.object({
     academic_year: z.string().optional(),
-    is_active: z.coerce.boolean().optional(),
+    is_active: queryBoolean.optional(),
     page: z.coerce.number().int().positive().optional(),
     limit: z.coerce.number().int().positive().optional(),
 });

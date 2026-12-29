@@ -10,12 +10,17 @@ import { ACTION_TYPE, createLog } from "../utils/logs.js";
 
 // Extended Request type with authenticated user
 interface AuthenticatedRequest extends Request {
-    user?: { id: number; role: string };
+    user?: { id: number; role: string; schoolId?: number };
 }
 
 export const show = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const { id } = idParamSchema.parse(req.params);
+
+        // Tenant isolation: only platform admins may touch a school other than their own
+        if (req.user?.role !== 'SUPERADMIN' && req.user?.schoolId !== id) {
+            throw new APIError({ status: 404, message: "School not found" });
+        }
 
         const school = await prisma.school.findFirst({
             where: {
@@ -180,6 +185,11 @@ export const update = async (req: AuthenticatedRequest, res: Response, next: Nex
     try {
         const payload = updateSchema.parse(req.body);
         const { id } = idParamSchema.parse(req.params);
+
+        // Tenant isolation: only platform admins may touch a school other than their own
+        if (req.user?.role !== 'SUPERADMIN' && req.user?.schoolId !== id) {
+            throw new APIError({ status: 404, message: "School not found" });
+        }
         const userId = req.user!.id;
 
         const isSchoolExists = await prisma.school.findUnique({ where: { id, is_deleted: false } });

@@ -18,3 +18,9 @@ const addressSchema = z.object({
 });
 
 export default addressSchema;
+
+/** Query-string boolean. z.coerce.boolean() would turn the string "false" into true. */
+export const queryBoolean = z.preprocess(
+    v => (v === 'true' ? true : v === 'false' ? false : v),
+    z.boolean()
+);

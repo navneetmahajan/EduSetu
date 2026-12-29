@@ -1,7 +1,11 @@
+import "dotenv/config"; // must load before the client reads DATABASE_URL
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 
 const prismaClientSingleton = () => {
-    return new PrismaClient();
+    const connectionString = process.env.DATABASE_URL;
+    if (!connectionString) throw new Error("DATABASE_URL must be defined in environment variables");
+    return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 };
 
 type PrismaClientSingleton = ReturnType<typeof prismaClientSingleton>;

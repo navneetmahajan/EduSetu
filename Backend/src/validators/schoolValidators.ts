@@ -43,6 +43,8 @@ export const updateSchema = z.object({
 // List schools query params validation
 export const listSchema = z.object({
     is_active: z.enum(['true', 'false']).optional(),
+    page: z.coerce.number().int().positive().optional(),
+    limit: z.coerce.number().int().positive().max(100).optional(),
     name: z.string().max(255).optional(),
     school_type: z.enum(SCHOOL_TYPE).optional(),
 });

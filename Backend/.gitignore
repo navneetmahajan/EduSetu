@@ -34,3 +34,6 @@ Thumbs.db
 
 # Prisma
 prisma/migrations/
+
+# Hand-written type declarations (not compiler output)
+!src/types/express.d.ts

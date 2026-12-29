@@ -28,7 +28,7 @@ export const show = async (req: Request, res: Response, next: NextFunction) => {
             throw new APIError({ status: 404, message: "Exam not found" });
         }
 
-        sendResponse(res, 200, "Exam retrieved successfully", exam);
+        sendResponse(res, { statusCode: 200, message: "Exam retrieved successfully", data: exam });
     } catch (error) {
         next(error);
     }
@@ -65,19 +65,20 @@ export const list = async (req: Request, res: Response, next: NextFunction) => {
                 prisma.exam.findMany(queryArgs)
             ]);
 
-            return sendResponse(res, 200, "Exams retrieved", {
+            return sendResponse(res, { statusCode: 200, message: "Exams retrieved", data: {
                 data,
                 meta: {
-                    total,
-                    page: pageNumber,
-                    limit: pageSize,
-                    totalPages: Math.ceil(total / pageSize)
+                    totalCount: total,
+                    totalPages: Math.ceil(total / pageSize),
+                    currentPage: pageNumber,
+                    itemsPerPage: pageSize,
+                    hasNextPage: pageNumber * pageSize < total
                 }
-            });
+            } });
         }
 
         const data = await prisma.exam.findMany(queryArgs);
-        sendResponse(res, 200, "Exams retrieved", data);
+        sendResponse(res, { statusCode: 200, message: "Exams retrieved", data: data });
     } catch (error) {
         next(error);
     }
@@ -98,20 +99,19 @@ export const create = async (req: Request, res: Response, next: NextFunction) =>
                 }
             });
 
-            await createLog(tx, {
+            await createLog({
                 user_id: user.id,
                 school_id: user.schoolId!,
                 action_type: ACTION_TYPE.CREATE,
                 entity_type: ENTITY_TYPE.EXAM,
                 entity_id: exam.id,
-                before_data: null,
                 after_data: exam
-            });
+            }, tx);
 
             return exam;
         });
 
-        sendResponse(res, 201, "Exam created successfully", result);
+        sendResponse(res, { statusCode: 201, message: "Exam created successfully", data: result });
     } catch (error) {
         next(error);
     }
@@ -127,17 +127,21 @@ export const update = async (req: Request, res: Response, next: NextFunction) =>
 
         const result = await prisma.$transaction(async (tx) => {
             const existing = await tx.exam.findFirst({
-                where: { id, school_id: user.schoolId, is_deleted: false }
+                where: { id, school_id: user.schoolId!, is_deleted: false }
             });
 
             if (!existing) throw new APIError({ status: 404, message: "Exam not found" });
+
+            if ((data.end_date ?? existing.end_date) < (data.start_date ?? existing.start_date)) {
+                throw new APIError({ status: 400, message: "End date must be on or after start date" });
+            }
 
             const updated = await tx.exam.update({
                 where: { id },
                 data
             });
 
-            await createLog(tx, {
+            await createLog({
                 user_id: user.id,
                 school_id: user.schoolId!,
                 action_type: ACTION_TYPE.UPDATE,
@@ -145,12 +149,12 @@ export const update = async (req: Request, res: Response, next: NextFunction) =>
                 entity_id: id,
                 before_data: existing,
                 after_data: updated
-            });
+            }, tx);
 
             return updated;
         });
 
-        sendResponse(res, 200, "Exam updated successfully", result);
+        sendResponse(res, { statusCode: 200, message: "Exam updated successfully", data: result });
     } catch (error) {
         next(error);
     }
@@ -165,7 +169,7 @@ export const remove = async (req: Request, res: Response, next: NextFunction) =>
 
         await prisma.$transaction(async (tx) => {
             const existing = await tx.exam.findFirst({
-                where: { id, school_id: user.schoolId, is_deleted: false }
+                where: { id, school_id: user.schoolId!, is_deleted: false }
             });
 
             if (!existing) throw new APIError({ status: 404, message: "Exam not found" });
@@ -178,7 +182,7 @@ export const remove = async (req: Request, res: Response, next: NextFunction) =>
                 }
             });
 
-            await createLog(tx, {
+            await createLog({
                 user_id: user.id,
                 school_id: user.schoolId!,
                 action_type: ACTION_TYPE.DELETE,
@@ -186,10 +190,10 @@ export const remove = async (req: Request, res: Response, next: NextFunction) =>
                 entity_id: id,
                 before_data: existing,
                 after_data: deleted
-            });
+            }, tx);
         });
 
-        sendResponse(res, 200, "Exam deleted successfully");
+        sendResponse(res, { statusCode: 200, message: "Exam deleted successfully" });
     } catch (error) {
         next(error);
     }
