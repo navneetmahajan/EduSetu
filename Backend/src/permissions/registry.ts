@@ -18,6 +18,14 @@ export const PERMISSIONS = {
     SCHOOL_DELETE: 'school:delete',
     SCHOOL_LIST: 'school:list',
 
+    // Ownership transfer. Never put this in a role: only the owner and platform admins, who bypass roles, may do it.
+    SCHOOL_OWNER_UPDATE: 'school_owner:update',
+
+    // School members and their roles
+    MEMBER_CREATE: 'member:create',
+    MEMBER_UPDATE: 'member:update',
+    MEMBER_LIST: 'member:list',
+
     // User management (platform-level)
     USER_LIST: 'user:list',
     USER_READ: 'user:read',

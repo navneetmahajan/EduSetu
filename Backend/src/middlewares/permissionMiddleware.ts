@@ -93,3 +93,10 @@ export const selfOrPlatformAdmin = () =>
         if (req.user?.role === ROLE.SUPERADMIN || req.user?.id === Number(req.params.id)) return next();
         next(new APIError({ status: 404, message: "User not found" }));
     };
+
+/** Limits school users to their own school, before any permission check. Expects the school in an :id param. */
+export const ownSchoolOrPlatformAdmin = () =>
+    (req: Request, res: Response, next: NextFunction) => {
+        if (req.user?.role === ROLE.SUPERADMIN || req.user?.schoolId === Number(req.params.id)) return next();
+        next(new APIError({ status: 404, message: "School not found" }));
+    };

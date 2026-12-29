@@ -20,6 +20,7 @@ import {
   ChevronRight,
   Building2,
   BookMarked,
+  UserCog,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { usePermission } from '@/hooks/usePermission';
@@ -54,6 +55,7 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 const BOTTOM_ITEMS: NavItem[] = [
+  { label: 'Members', href: '/members', icon: <UserCog className="h-5 w-5" />, permission: PERMISSIONS.MEMBER_LIST },
   { label: 'Settings', href: '/settings', icon: <Settings className="h-5 w-5" />, permission: PERMISSIONS.SCHOOL_UPDATE },
 ];
 

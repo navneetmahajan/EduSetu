@@ -258,6 +258,14 @@ export const deleteUser = async (req: AuthenticatedRequest, res: Response, next:
         if (!isUserExists) throw new APIError({ status: 404, message: "The User does not exists" });
 
         await prisma.$transaction(async (tx) => {
+            // Lock the user first so they cannot be made an owner while being deleted
+            await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${isUserExists.id} FOR NO KEY UPDATE`;
+            const owned = await tx.user_School_Membership.findFirst({
+                where: { user_id: isUserExists.id, is_owner: true, school: { is_deleted: false } },
+                select: { id: true },
+            });
+            if (owned) throw new APIError({ status: 409, message: "This user owns a school. Transfer ownership first." });
+
             await tx.user.update({ data: { is_deleted: true, deleted_at: new Date() }, where: { id: isUserExists.id } });
 
             if (currentUser.schoolId) {

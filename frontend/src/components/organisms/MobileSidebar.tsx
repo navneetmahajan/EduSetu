@@ -18,6 +18,7 @@ import {
   Megaphone,
   Settings,
   Menu,
+  UserCog,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { usePermission } from '@/hooks/usePermission';
@@ -47,6 +48,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Transport', href: '/transport', icon: <Bus className="h-5 w-5" />, permission: PERMISSIONS.BUS_LIST },
   { label: 'Events', href: '/events', icon: <CalendarDays className="h-5 w-5" />, permission: PERMISSIONS.EVENT_LIST },
   { label: 'Notices', href: '/notices', icon: <Megaphone className="h-5 w-5" />, permission: PERMISSIONS.NOTICE_LIST },
+  { label: 'Members', href: '/members', icon: <UserCog className="h-5 w-5" />, permission: PERMISSIONS.MEMBER_LIST },
   { label: 'Settings', href: '/settings', icon: <Settings className="h-5 w-5" />, permission: PERMISSIONS.SCHOOL_UPDATE },
 ];
 

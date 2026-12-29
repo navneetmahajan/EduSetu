@@ -9,8 +9,13 @@ Branch: `fix/backend-startup-and-timetable` (based on `kunalkewat`; there is no 
 - Timetable backend added (models, validators, routes, controller, permissions).
 - Frontend loads permissions from `GET /api/user/me/permissions`; the schedule page prefills the saved week.
 
-Checked with a temporary 116-check API script (not in the repo) on a fresh PostgreSQL, plus type checks,
-frontend lint and build. The UI has not been clicked through in a browser.
+- School owner and members: `/api/school/:id/members`, `/roles` and `/owner`, with a Members page for schools and a
+  members panel on the platform's school page. Users must register first, and sign in again after being added.
+  Existing databases need `db:push` and `seed` again (new index, enum value and permissions).
+
+Everything before the members work was checked with a temporary 116-check API script (not in the repo) on a
+fresh PostgreSQL; the members work with a similar 68-check script and a browser click-through. Type checks,
+frontend lint and build pass. The rest of the UI has not been clicked through in a browser.
 
 ## Setup
 1. `npm install` in `Backend/` and in `frontend/`.
@@ -20,9 +25,11 @@ frontend lint and build. The UI has not been clicked through in a browser.
 The repo has no Prisma migrations (they are git-ignored); the schema is applied with `db:push`.
 
 ## Next, in order
-1. API and UI to assign a school owner and give members roles. Nothing creates `User_School_Membership`
-   or `User_Role` rows today, so only a SUPERADMIN can use the app without editing the database.
-   Follow the Owner Rules in `CLAUDE.md`.
-2. Refresh-token and logout endpoints. Access tokens last 15 minutes and nothing renews them.
+1. Refresh-token and logout endpoints. Access tokens last 15 minutes and nothing renews them.
    The refresh cookie path is `/api/auth`, but the user routes are under `/api/user`.
-3. Automated tests in the repo, starting with sign-in, tenant isolation and timetable.
+2. Automated tests in the repo, starting with sign-in, tenant isolation, members and timetable.
+
+## Known gaps
+- No UI to create a school, and no way to create the first SUPERADMIN without editing the database.
+- A user in several schools always signs in to the same one; there is no school switch in the API.
+- Reloading a `/platform/...` page redirects to `/platform`; the sidebar links `/fees` and `/settings` have no page.

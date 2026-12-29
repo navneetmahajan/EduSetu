@@ -157,7 +157,7 @@ export async function resolvePermissions(userId: number, schoolId: number): Prom
         }
     });
 
-    if (!membership && !isPlatformAdmin) return null;
+    if (!membership?.is_active && !isPlatformAdmin) return null;
 
     const isOwner = membership?.is_owner ?? false;
 

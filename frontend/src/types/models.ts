@@ -72,6 +72,23 @@ export interface SchoolWithCounts extends School {
   };
 }
 
+export interface AppRole {
+  id: number;
+  name: string;
+  is_system: boolean;
+}
+
+export interface SchoolMember {
+  id: number;
+  user_id: number;
+  school_id: number;
+  is_owner: boolean;
+  is_active: boolean;
+  created_at: string;
+  user: Pick<User, 'id' | 'first_name' | 'last_name' | 'email' | 'country_code' | 'mobile_number'>;
+  roles: { role: AppRole }[];
+}
+
 export interface PlatformStats {
   totalSchools: number;
   activeSchools: number;

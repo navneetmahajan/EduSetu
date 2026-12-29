@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { Building2, Users, GraduationCap, School, Bus } from 'lucide-react';
 
 import { PageHeader } from '@/components/molecules/PageHeader';
+import { MembersPanel } from '@/components/organisms/MembersPanel';
 import { StatCard } from '@/components/molecules/StatCard';
 import { ConfirmDialog } from '@/components/molecules/ConfirmDialog';
 import { Button } from '@/components/ui/button';
@@ -249,6 +250,8 @@ export default function SchoolDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      <MembersPanel schoolId={schoolId} />
 
       {/* Delete Confirmation */}
       <ConfirmDialog
