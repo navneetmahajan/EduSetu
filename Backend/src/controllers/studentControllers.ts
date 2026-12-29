@@ -46,7 +46,7 @@ export const list = async (req: Request, res: Response, next: NextFunction) => {
         const { name, gender, classroom_id } = listSchema.parse(req.query);
 
         const _whereCondition: Prisma.StudentWhereInput = { school_id: user.schoolId, is_deleted: false };
-        if (name) _whereCondition.first_name = { contains: name, mode: "insensitive" };
+        if (name) _whereCondition.first_name = { contains: name };
         if (gender) _whereCondition.gender = gender;
         if (classroom_id) _whereCondition.classroom_id = classroom_id;
 

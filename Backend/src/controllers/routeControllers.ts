@@ -38,8 +38,8 @@ export const list = async (req: Request, res: Response, next: NextFunction) => {
         const { starting_point, ending_point } = listSchema.parse(req.query);
 
         const _whereCondition: Prisma.RouteWhereInput = { school_id: user.schoolId, is_deleted: false };
-        if (starting_point) _whereCondition.starting_point = { contains: starting_point, mode: "insensitive" };
-        if (ending_point) _whereCondition.ending_point = { contains: ending_point, mode: "insensitive" };
+        if (starting_point) _whereCondition.starting_point = { contains: starting_point };
+        if (ending_point) _whereCondition.ending_point = { contains: ending_point };
 
         const routes = await prisma.route.findMany({ where: _whereCondition });
 

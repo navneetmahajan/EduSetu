@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
+import { Prisma } from '@prisma/client';
 import { APIError } from './APIError.js';
 
 export const errorHandler = (err: Error | APIError, req: Request, res: Response, next: NextFunction): void => {
@@ -9,6 +10,12 @@ export const errorHandler = (err: Error | APIError, req: Request, res: Response,
             message: err.message,
             statusCode: err.statusCode
         });
+        return;
+    }
+
+    // MySQL text columns have a maximum length, so over-long input is the client's mistake
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2000') {
+        res.status(400).json({ status: 'error', message: 'One of the values is too long', statusCode: 400 });
         return;
     }
 

@@ -24,8 +24,8 @@ export const list = async (req: Request, res: Response, next: NextFunction) => {
         const { name, code } = listSchema.parse(req.query);
 
         const _whereCondition: Prisma.Subject_CatalogWhereInput = { is_deleted: false };
-        if (name) _whereCondition.name = { contains: name, mode: "insensitive" };
-        if (code) _whereCondition.code = { contains: code, mode: "insensitive" };
+        if (name) _whereCondition.name = { contains: name };
+        if (code) _whereCondition.code = { contains: code };
 
         const catalogs = await prisma.subject_Catalog.findMany({ where: _whereCondition });
 

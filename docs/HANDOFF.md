@@ -13,13 +13,19 @@ Branch: `fix/backend-startup-and-timetable` (based on `kunalkewat`; there is no 
   members panel on the platform's school page. Users must register first, and sign in again after being added.
   Existing databases need `db:push` and `seed` again (new index, enum value and permissions).
 
+- Database switched from PostgreSQL to MySQL 8. Data in an old PostgreSQL database is not moved.
+  - List columns (`App_Role.permissions`, `Timetable.working_days`) are JSON.
+  - `owner_school_id` replaces the partial index that allowed one owner per school. Set it together with `is_owner`.
+  - Text comparison ignores case, including in unique values such as codes and class names.
+  - Checked by sending the same 233 requests, covering every module, to both versions and comparing the responses.
+
 Everything before the members work was checked with a temporary 116-check API script (not in the repo) on a
 fresh PostgreSQL; the members work with a similar 68-check script and a browser click-through. Type checks,
 frontend lint and build pass. The rest of the UI has not been clicked through in a browser.
 
 ## Setup
 1. `npm install` in `Backend/` and in `frontend/`.
-2. Copy `Backend/.env.example` to `Backend/.env` and fill it in (needs PostgreSQL).
+2. Copy `Backend/.env.example` to `Backend/.env` and fill it in (needs MySQL 8 and an empty database).
 3. In `Backend/`: `npm run db:push`, `npm run db:generate`, `npm run seed`, `npm run dev`.
 
 The repo has no Prisma migrations (they are git-ignored); the schema is applied with `db:push`.

@@ -30,7 +30,7 @@ async function findTimetable(client: Prisma.TransactionClient, id: number, schoo
         include: timetableInclude,
     });
     if (!timetable) throw new APIError({ status: 404, message: "Timetable not found" });
-    return timetable;
+    return { ...timetable, working_days: timetable.working_days as DAY_OF_WEEK[] }; // stored as JSON
 }
 
 /** Runs a change and its audit log in one transaction, holding a lock on the timetable. */
@@ -44,7 +44,7 @@ async function changeTimetable<T extends object>(
 
     return prisma.$transaction(async (tx) => {
         // Serializes concurrent edits, so checks made in `change` stay true until commit
-        await tx.$queryRaw`SELECT id FROM "Timetable" WHERE id = ${id} AND school_id = ${schoolId} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM \`Timetable\` WHERE id = ${id} AND school_id = ${schoolId} FOR UPDATE`;
         const existing = await findTimetable(tx, id, schoolId);
         const result = await change(tx, existing);
 
@@ -181,7 +181,7 @@ export const activate = async (req: Request, res: Response, next: NextFunction) 
         const { schoolId } = getActor(req);
         // Lock the school first so two activations cannot both win
         const activated = await prisma.$transaction(async (tx) => {
-            await tx.$queryRaw`SELECT id FROM "School" WHERE id = ${schoolId} FOR UPDATE`;
+            await tx.$queryRaw`SELECT id FROM \`School\` WHERE id = ${schoolId} FOR UPDATE`;
             const existing = await findTimetable(tx, Number(req.params.id), schoolId);
 
             await tx.timetable.updateMany({

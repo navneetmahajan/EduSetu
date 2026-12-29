@@ -204,7 +204,7 @@ export const getAllTeachers = async (req: Request, res: Response, next: NextFunc
         // Typed as Prisma.TeacherWhereInput → lets us add optional filters dynamically
         const _whereCondition: Prisma.TeacherWhereInput = { is_deleted: false, school_id: user.schoolId };
 
-        if (name) _whereCondition.first_name = { contains: name, mode: "insensitive" };
+        if (name) _whereCondition.first_name = { contains: name };
 
         const teachers = await prisma.teacher.findMany({
             where: _whereCondition,

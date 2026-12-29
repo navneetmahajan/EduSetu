@@ -1,10 +1,9 @@
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
 }
 
 generator client {
-  provider        = "prisma-client-js"
-  previewFeatures = ["partialIndexes"]
+  provider = "prisma-client-js"
 }
 
 enum ROLE {
@@ -96,7 +95,7 @@ model User {
   password      String
   country_code  String
   mobile_number String
-  email         String    @unique
+  email         String    @unique @db.VarChar(255)
   role          ROLE      @default(USER)
   is_deleted    Boolean   @default(false)
   created_at    DateTime  @default(now())
@@ -123,8 +122,8 @@ model User {
 
 model Address {
   id         Int      @id @default(autoincrement())
-  street     String?
-  landmark   String?
+  street     String? @db.VarChar(255)
+  landmark   String? @db.VarChar(255)
   city       String
   state      String
   pincode    String
@@ -143,7 +142,7 @@ model Address {
 
 model School {
   id                 Int               @id @default(autoincrement())
-  name               String
+  name               String @db.VarChar(255)
   code               String            @unique // "STX-DEL" for student IDs
   affiliation_board  String? // You created enum but didn't use it!
   affiliation_number String?
@@ -153,7 +152,7 @@ model School {
   subscription_plan  SUBSCRIPTION_PLAN @default(FREE_TRIAL)
   created_by         Int
   creator            User              @relation(fields: [created_by], references: [id])
-  email              String
+  email              String @db.VarChar(255)
   country_code       String
 
   mobile_number String
@@ -221,7 +220,7 @@ model Teacher {
   school        School       @relation(fields: [school_id], references: [id])
   user_id       Int          @unique
   user          User         @relation(fields: [user_id], references: [id])
-  qualification String?
+  qualification String? @db.VarChar(255)
   address_id    Int
   address       Address      @relation(fields: [address_id], references: [id])
   joining_date  DateTime?
@@ -242,9 +241,9 @@ model Teacher {
 model Student {
   id               Int       @id @default(autoincrement())
   admission_number String
-  first_name       String
-  middle_name      String?
-  last_name        String
+  first_name       String @db.VarChar(255)
+  middle_name      String? @db.VarChar(255)
+  last_name        String @db.VarChar(255)
   date_of_birth    DateTime
   gender           GENDER
   blood_group      String?
@@ -299,10 +298,10 @@ model Parent_Profile {
   id            Int       @id @default(autoincrement())
   user_id       Int?      @unique
   user          User?     @relation(fields: [user_id], references: [id])
-  name          String
+  name          String @db.VarChar(255)
   gender        GENDER
-  occupation    String
-  email         String?   @unique
+  occupation    String @db.VarChar(255)
+  email         String?   @unique @db.VarChar(255)
   country_code  String
   mobile_number String?
   address_id    Int?
@@ -338,9 +337,9 @@ model Subject {
 
 model Subject_Catalog {
   id          Int       @id @default(autoincrement())
-  name        String
+  name        String @db.VarChar(255)
   code        String    @unique
-  description String?
+  description String? @db.Text
   is_deleted  Boolean   @default(false)
   created_at  DateTime  @default(now())
   updated_at  DateTime  @updatedAt
@@ -367,8 +366,8 @@ model Route {
   id                Int       @id @default(autoincrement())
   school_id         Int
   school            School    @relation(fields: [school_id], references: [id])
-  starting_point    String
-  ending_point      String
+  starting_point    String @db.VarChar(255)
+  ending_point      String @db.VarChar(255)
   route_distance    Float
   route_distance_in String
   is_deleted        Boolean   @default(false)
@@ -398,7 +397,7 @@ model Bus_Routes {
 
 model Bus_Staff {
   id             Int        @id @default(autoincrement())
-  name           String
+  name           String @db.VarChar(255)
   gender         GENDER
   user_id        Int        @unique
   user           User       @relation(fields: [user_id], references: [id])
@@ -438,7 +437,7 @@ model Notice_Board {
   id         Int             @id @default(autoincrement())
   school_id  Int
   school     School          @relation(fields: [school_id], references: [id])
-  title      String
+  title      String @db.VarChar(255)
   message    String          @db.Text
   audience   NOTICE_AUDIENCE
   created_by Int
@@ -539,7 +538,7 @@ model Attendance {
   status      ATTENDANCE_STATUS
   marked_by   Int
   marker      User              @relation("AttendanceMarker", fields: [marked_by], references: [id])
-  notes       String?
+  notes       String? @db.Text
   is_deleted  Boolean           @default(false)
   created_at  DateTime          @default(now())
   updated_at  DateTime          @updatedAt
@@ -580,7 +579,7 @@ model Exam {
   id             Int       @id @default(autoincrement())
   school_id      Int
   school         School    @relation(fields: [school_id], references: [id])
-  name           String
+  name           String @db.VarChar(255)
   exam_type      EXAM_TYPE
   academic_year  String
   start_date     DateTime  @db.Date
@@ -600,9 +599,9 @@ model Fee_Template {
   id             Int       @id @default(autoincrement())
   school_id      Int
   school         School    @relation(fields: [school_id], references: [id])
-  name           String
+  name           String @db.VarChar(255)
   academic_year  String
-  description    String?
+  description    String? @db.Text
   is_active      Boolean   @default(true)
   is_deleted     Boolean   @default(false)
   created_at     DateTime  @default(now())
@@ -622,7 +621,7 @@ model Fee_Component {
   id           Int          @id @default(autoincrement())
   template_id  Int
   template     Fee_Template @relation(fields: [template_id], references: [id])
-  name         String
+  name         String @db.VarChar(255)
   amount       Decimal      @db.Decimal(10, 2)
   is_deleted   Boolean      @default(false)
   created_at   DateTime     @default(now())
@@ -636,7 +635,7 @@ model Fee_Installment {
   id           Int          @id @default(autoincrement())
   template_id  Int
   template     Fee_Template @relation(fields: [template_id], references: [id])
-  label        String
+  label        String @db.VarChar(255)
   due_date     DateTime     @db.Date
   is_deleted   Boolean      @default(false)
   created_at   DateTime     @default(now())
@@ -682,7 +681,7 @@ model Fee_Payment {
   payment_date    DateTime               @db.Date
   payment_mode    PAYMENT_MODE
   receipt_number  String?
-  remarks         String?
+  remarks         String? @db.Text
   recorded_by     Int
   is_deleted      Boolean                @default(false)
   created_at      DateTime               @default(now())
@@ -700,7 +699,7 @@ model School_Event {
   id            Int             @id @default(autoincrement())
   school_id     Int
   school        School          @relation(fields: [school_id], references: [id])
-  title         String
+  title         String @db.VarChar(255)
   description   String?         @db.Text
   event_date    DateTime        @db.Date
   start_time    String?
@@ -733,9 +732,9 @@ model Auth_Audit_Log {
   permission String
   decision   String   // "ALLOW" | "DENY"
   reason     String   // DenialReason value
-  detail     String?
+  detail     String? @db.Text
   ip_address String?
-  user_agent String?
+  user_agent String? @db.Text
   created_at DateTime @default(now())
 
   @@index([user_id])
@@ -753,7 +752,7 @@ model App_Role {
   school_id   Int?
   school      School?  @relation("SchoolCustomRoles", fields: [school_id], references: [id])
   name        String
-  permissions String[]
+  permissions Json // string[] of "module:action" keys; MySQL has no array columns
   is_system   Boolean  @default(false)
   is_deleted  Boolean  @default(false)
   created_at  DateTime @default(now())
@@ -772,6 +771,8 @@ model User_School_Membership {
   school_id Int
   school    School   @relation(fields: [school_id], references: [id])
   is_owner  Boolean  @default(false)
+  // Equals school_id while is_owner is true, otherwise null. Being unique, it stops a second owner per school.
+  owner_school_id Int? @unique
   is_active Boolean  @default(true)
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
@@ -779,8 +780,6 @@ model User_School_Membership {
   roles User_Role[]
 
   @@unique([user_id, school_id])
-  // At most one owner per school
-  @@unique([school_id], map: "User_School_Membership_one_owner_per_school", where: { is_owner: true })
   @@index([school_id])
   @@index([user_id])
 }
@@ -816,9 +815,9 @@ model Timetable {
   id            Int           @id @default(autoincrement())
   school_id     Int
   school        School        @relation(fields: [school_id], references: [id])
-  name          String
+  name          String @db.VarChar(255)
   academic_year String
-  working_days  DAY_OF_WEEK[]
+  working_days  Json // DAY_OF_WEEK[]
   is_active     Boolean       @default(false)
   created_by    Int
   creator       User          @relation(fields: [created_by], references: [id])

@@ -38,8 +38,8 @@ export const list = async (req: Request, res: Response, next: NextFunction) => {
         const { name, staff_type } = listSchema.parse(req.query);
 
         const _whereCondition: Prisma.Bus_StaffWhereInput = { school_id: user.schoolId, is_deleted: false };
-        if (name) _whereCondition.name = { contains: name, mode: "insensitive" };
-        if (staff_type) _whereCondition.staff_type = { contains: staff_type, mode: "insensitive" };
+        if (name) _whereCondition.name = { contains: name };
+        if (staff_type) _whereCondition.staff_type = { contains: staff_type };
 
         const staffList = await prisma.bus_Staff.findMany({
             where: _whereCondition,

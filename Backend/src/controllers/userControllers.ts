@@ -259,7 +259,7 @@ export const deleteUser = async (req: AuthenticatedRequest, res: Response, next:
 
         await prisma.$transaction(async (tx) => {
             // Lock the user first so they cannot be made an owner while being deleted
-            await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${isUserExists.id} FOR NO KEY UPDATE`;
+            await tx.$queryRaw`SELECT id FROM \`User\` WHERE id = ${isUserExists.id} FOR UPDATE`;
             const owned = await tx.user_School_Membership.findFirst({
                 where: { user_id: isUserExists.id, is_owner: true, school: { is_deleted: false } },
                 select: { id: true },

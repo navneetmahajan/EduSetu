@@ -44,8 +44,8 @@ export const list = async (req: Request, res: Response, next: NextFunction) => {
         const { name, section, academic_year } = query;
         const where: Prisma.ClassroomWhereInput = { school_id: user.schoolId, is_deleted: false };
 
-        if (name) where.name = { contains: name, mode: "insensitive" };
-        if (section) where.section = { contains: section, mode: "insensitive" };
+        if (name) where.name = { contains: name };
+        if (section) where.section = { contains: section };
         if (academic_year) where.academic_year = academic_year;
 
         const classrooms = await prisma.classroom.findMany({ where });

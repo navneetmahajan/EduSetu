@@ -15,7 +15,7 @@ Each school is a tenant. Users belong to schools via memberships. Permissions ar
 - **Runtime**: Node.js + TypeScript (ESM)
 - **Framework**: Express 5
 - **ORM**: Prisma 7.4
-- **Database**: PostgreSQL
+- **Database**: MySQL 8
 - **Auth**: JWT (access 15min + refresh 7d) + bcrypt
 - **Validation**: Zod 4
 - **Port**: 4200

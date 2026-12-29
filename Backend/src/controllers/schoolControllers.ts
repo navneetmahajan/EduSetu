@@ -67,7 +67,7 @@ export const allSchools = async (req: Request, res: Response, next: NextFunction
         const _whereCondition: Prisma.SchoolWhereInput = { is_deleted: false };
 
         if (query.is_active !== undefined) _whereCondition.is_active = query.is_active === 'true';
-        if (query.name) _whereCondition.name = { contains: query.name, mode: 'insensitive' };
+        if (query.name) _whereCondition.name = { contains: query.name };
         if (query.school_type) _whereCondition.school_type = query.school_type;
 
         const result = await paginate('school', req.query as Record<string, unknown>, {

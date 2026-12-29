@@ -91,7 +91,7 @@ export async function evaluatePermission(ctx: EvaluationContext): Promise<Evalua
 
     for (const userRole of membership.roles) {
         if (userRole.role.is_deleted) continue;
-        for (const perm of userRole.role.permissions) {
+        for (const perm of userRole.role.permissions as string[]) {
             resolvedPermissions.add(perm);
         }
     }
@@ -165,7 +165,7 @@ export async function resolvePermissions(userId: number, schoolId: number): Prom
     if (membership) {
         for (const userRole of membership.roles) {
             if (userRole.role.is_deleted) continue;
-            for (const perm of userRole.role.permissions) {
+            for (const perm of userRole.role.permissions as string[]) {
                 resolvedPermissions.add(perm);
             }
         }

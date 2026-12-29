@@ -51,7 +51,7 @@ export const list = async (req: Request, res: Response, next: NextFunction) => {
         const _whereCondition: Prisma.Parent_ProfileWhereInput = {
             student_relationships: { some: { school_id: user.schoolId, is_deleted: false } }
         };
-        if (name) _whereCondition.name = { contains: name, mode: "insensitive" };
+        if (name) _whereCondition.name = { contains: name };
 
         const parents = await prisma.parent_Profile.findMany({
             where: _whereCondition,

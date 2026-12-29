@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import { ENTITY_TYPE, Prisma } from "@prisma/client";
+import { ENTITY_TYPE, type Prisma } from "@prisma/client";
 import prisma from "../utils/prisma.js";
 import APIError from "../utils/APIError.js";
 import { sendResponse } from "../utils/sendResponse.js";
@@ -34,16 +34,16 @@ const assignableRoles = (schoolId: number): Prisma.App_RoleWhereInput => ({
 /** Locks the school so membership and owner changes in it run one at a time. */
 async function lockSchool(tx: Prisma.TransactionClient, schoolId: number) {
     const rows = await tx.$queryRaw<{ id: number }[]>`
-        SELECT id FROM "School" WHERE id = ${schoolId} AND is_deleted = false FOR NO KEY UPDATE`;
+        SELECT id FROM \`School\` WHERE id = ${schoolId} AND is_deleted = false FOR UPDATE`;
     if (rows.length === 0) throw new APIError({ status: 404, message: "School not found" });
 }
 
 /** Finds a registered user and locks the row, so the account cannot be deleted while it is being added. */
 async function lockUserByMobile(tx: Prisma.TransactionClient, countryCode: string, mobileNumber: string) {
     const [user] = await tx.$queryRaw<{ id: number }[]>`
-        SELECT id FROM "User"
+        SELECT id FROM \`User\`
         WHERE country_code = ${countryCode} AND mobile_number = ${mobileNumber} AND is_deleted = false
-        FOR NO KEY UPDATE`;
+        FOR UPDATE`;
     if (!user) {
         throw new APIError({ status: 404, message: "No registered user has this mobile number. Ask them to register first." });
     }
@@ -54,12 +54,12 @@ async function lockUserByMobile(tx: Prisma.TransactionClient, countryCode: strin
  * Stops privilege escalation: apart from the owner and platform admins, nobody can hand out,
  * or manage a member who holds, a permission they do not have themselves.
  */
-async function assertCanManageRoles(actorId: number, schoolId: number, roles: { permissions: string[] }[]) {
+async function assertCanManageRoles(actorId: number, schoolId: number, roles: { permissions: Prisma.JsonValue }[]) {
     const actor = await resolvePermissions(actorId, schoolId);
     if (actor?.isPlatformAdmin || actor?.isOwner) return;
 
     const held = new Set(actor?.permissions);
-    if (roles.some(role => role.permissions.some(permission => !held.has(permission)))) {
+    if (roles.some(role => (role.permissions as string[]).some(permission => !held.has(permission)))) {
         throw new APIError({ status: 403, message: "You cannot manage a role with more access than your own" });
     }
 }
@@ -76,7 +76,7 @@ async function findAssignableRoles(tx: Prisma.TransactionClient, schoolId: numbe
 export const list = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { search, is_owner, is_active } = req.query as unknown as ListMembersQuery;
-        const contains = { contains: search, mode: 'insensitive' as const };
+        const contains = { contains: search };
 
         const result = await paginate('user_School_Membership', req.query as Record<string, unknown>, {
             where: {
@@ -247,12 +247,12 @@ export const setOwner = async (req: Request, res: Response, next: NextFunction) 
             }
 
             if (previous) {
-                await tx.user_School_Membership.update({ where: { id: previous.id }, data: { is_owner: false } });
+                await tx.user_School_Membership.update({ where: { id: previous.id }, data: { is_owner: false, owner_school_id: null } });
             }
             const updated = await tx.user_School_Membership.upsert({
                 where: { user_id_school_id: { user_id: user.id, school_id: schoolId } },
-                create: { user_id: user.id, school_id: schoolId, is_owner: true },
-                update: { is_owner: true, is_active: true },
+                create: { user_id: user.id, school_id: schoolId, is_owner: true, owner_school_id: schoolId },
+                update: { is_owner: true, owner_school_id: schoolId, is_active: true },
                 select: memberSelect,
             });
 
